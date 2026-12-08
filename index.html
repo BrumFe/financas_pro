@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>FinançasPro - Controle Financeiro</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen font-sans">
+
+  <!-- Cabeçalho -->
+  <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-sm">
+          R$
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">FinançasPro</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Visão Consolidada &bull; Recorrências &bull; Terceiros</p>
+        </div>
+      </div>
+
+      <!-- Navegação de Abas -->
+      <nav class="flex bg-slate-100 dark:bg-slate-700 p-1 rounded-xl">
+        <button id="tabBtnPainel" onclick="mudarAba('painel')" class="px-4 py-1.5 text-sm font-semibold rounded-lg bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition">
+          Painel Mensal
+        </button>
+        <button id="tabBtnFatura" onclick="mudarAba('fatura')" class="px-4 py-1.5 text-sm font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition">
+          Raio-X Fatura (CSV)
+        </button>
+      </nav>
+
+      <!-- Controles Globais -->
+      <div class="flex flex-wrap items-center gap-2">
+        <input type="month" id="filtroMes" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button onclick="exportarBackupJSON()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition">
+          Backup JSON
+        </button>
+        <label class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 cursor-pointer transition">
+          Restaurar
+          <input type="file" accept=".json" onchange="importarBackupJSON(event)" class="hidden" />
+        </label>
+        <button onclick="alternarTema()" id="btnTema" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition" title="Alternar tema">
+          🌙
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ABA 1: PAINEL MENSAL -->
+  <main id="abaPainel" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Resumo Geral do Mês -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Salário / Entradas</span>
+        <p id="cardReceitas" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">R$ 0,00</p>
+      </div>
+      <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Custo Real do Mês</span>
+        <p id="cardDespesas" class="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">R$ 0,00</p>
+        <p id="subtextoAbatimento" class="text-[11px] text-slate-400 mt-1">Líquido após reembolsos</p>
+      </div>
+      <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sobra Real do Mês</span>
+        <p id="cardSobra" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">R$ 0,00</p>
+      </div>
+      <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Comprometimento</span>
+          <span id="percentualGasto" class="text-xs font-bold">0%</span>
+        </div>
+        <div class="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5 mt-3 overflow-hidden">
+          <div id="barraProgresso" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="textoStatusOrcamento" class="text-xs text-slate-500 dark:text-slate-400 mt-2">Dentro do orçamento</p>
+      </div>
+    </section>
+
+    <!-- 4 Blocos por Tipo de Conta -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Bloco 1: Cartões de Crédito -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border-l-4 border-purple-600 border-y border-r border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">Cartões de Crédito</span>
+          <span class="text-xs bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full" id="qtdCartoes">0 itens</span>
+        </div>
+        <p id="totalCartoes" class="text-2xl font-bold mt-2">R$ 0,00</p>
+        <p id="detalheCartoes" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Líquido (descontando terceiros)</p>
+      </div>
+
+      <!-- Bloco 2: Empréstimos -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border-l-4 border-amber-500 border-y border-r border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Empréstimos</span>
+          <span class="text-xs bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full" id="qtdEmprestimos">0 itens</span>
+        </div>
+        <p id="totalEmprestimos" class="text-2xl font-bold mt-2">R$ 0,00</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Parcelas de crédito / banco</p>
+      </div>
+
+      <!-- Bloco 3: Casa & Apartamento -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border-l-4 border-sky-600 border-y border-r border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Casa &amp; Apartamento</span>
+          <span class="text-xs bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded-full" id="qtdCasa">0 itens</span>
+        </div>
+        <p id="totalCasa" class="text-2xl font-bold mt-2">R$ 0,00</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Parcela apê, luz, água, internet</p>
+      </div>
+
+      <!-- Bloco 4: Terceiros -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border-l-4 border-teal-600 border-y border-r border-slate-200 dark:border-slate-700 shadow-sm">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">Terceiros (Líquido)</span>
+          <span class="text-xs bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded-full" id="qtdTerceiros">0 itens</span>
+        </div>
+        <p id="totalTerceiros" class="text-2xl font-bold mt-2">R$ 0,00</p>
+        <p id="detalheTerceiros" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Pagar: R$ 0 | Receber: R$ 0</p>
+      </div>
+    </section>
+
+    <!-- Formulário + Gráficos -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Formulário de Lançamento -->
+      <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+        <h2 class="text-lg font-bold mb-4">Novo Lançamento</h2>
+        <form id="formLancamento" class="space-y-4">
+          <!-- Natureza do Lançamento -->
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Tipo de Movimentação</label>
+            <select id="natureza" onchange="aoMudarNatureza()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="despesa">Saída / Gasto Meu</option>
+              <option value="receita">Entrada / Salário</option>
+              <option value="terceiro_no_meu_cartao">Terceiro usou meu cartão (Abate da fatura)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1">Descrição</label>
+              <input type="text" id="descricao" required placeholder="Ex: Seguro Carro, Fatura..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Valor (R$)</label>
+              <input type="number" id="valor" step="0.01" min="0.01" required placeholder="0,00" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="grupoCategoriaOrigem">
+            <div>
+              <label class="block text-xs font-medium mb-1">Tipo de Conta (Bloco)</label>
+              <select id="tipoConta" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="Cartões">Cartões de Crédito</option>
+                <option value="Empréstimos">Empréstimos</option>
+                <option value="Casa & Apê">Casa &amp; Apartamento</option>
+                <option value="Terceiros">Terceiros (Cartão de outra pessoa)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Onde / Instituição</label>
+              <select id="origem" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="Nubank">Nubank</option>
+                <option value="Santander">Santander</option>
+                <option value="Cartão do Pai">Cartão do Pai</option>
+                <option value="Débito / Pix">Débito / Pix</option>
+                <option value="Outros">Outros</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Recorrência Programada -->
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 space-y-3">
+            <label class="block text-xs font-semibold uppercase text-slate-500 dark:text-slate-300">Repetição / Frequência</label>
+            <select id="recorrencia" onchange="aoMudarRecorrencia()" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
+              <option value="unica">Única (Só neste mês)</option>
+              <option value="parcelada">Repetir por X meses (Parcelada)</option>
+              <option value="fixa">Fixa contínua (Até eu encerrar)</option>
+            </select>
+
+            <div id="boxParcelas" class="hidden">
+              <label class="block text-xs font-medium mb-1">Quantidade total de meses / parcelas</label>
+              <input type="number" id="qtdParcelas" min="2" max="120" value="12" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+            Adicionar ao Mês
+          </button>
+        </form>
+      </div>
+
+      <!-- Gráficos -->
+      <div class="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Divisão por Tipo de Conta</h3>
+          <div class="relative flex-1 min-h-[240px] flex items-center justify-center">
+            <canvas id="graficoTipos"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Balanço Mensal</h3>
+          <div class="relative flex-1 min-h-[240px] flex items-center justify-center">
+            <canvas id="graficoBalanco"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabela de Lançamentos -->
+    <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold">Lançamentos Ativos no Mês</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Contas parceladas ou fixas projetam-se automaticamente até o limite definido.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filtroBloco" onchange="renderizar()" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
+            <option value="Todos">Todos os Tipos</option>
+            <option value="Cartões">Cartões de Crédito</option>
+            <option value="Empréstimos">Empréstimos</option>
+            <option value="Casa & Apê">Casa &amp; Apartamento</option>
+            <option value="Terceiros">Terceiros</option>
+            <option value="Receita">Entradas / Salário</option>
+          </select>
+          <button onclick="carregarExemploJaneiro()" class="px-3 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+            Carregar exemplo inicial
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 dark:bg-slate-700/50 text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+              <th class="py-3 px-4">Descrição</th>
+              <th class="py-3 px-4">Tipo de Conta</th>
+              <th class="py-3 px-4">Onde / Origem</th>
+              <th class="py-3 px-4">Frequência</th>
+              <th class="py-3 px-4 text-right">Valor</th>
+              <th class="py-3 px-4 text-center">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaCorpo" class="divide-y divide-slate-200 dark:divide-slate-700 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ABA 2: RAIO-X DE FATURA (CSV) -->
+  <section id="abaFatura" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold">Analisador de Fatura CSV (Nubank / Bancos)</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Importe o arquivo CSV exportado do aplicativo para descobrir quanto gastou com Uber, iFood, Mercado, etc., sem sujar seu painel mensal.</p>
+        </div>
+        <label class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl cursor-pointer shadow-sm transition">
+          Selecionar Arquivo .CSV
+          <input type="file" accept=".csv,.txt" onchange="processarArquivoCSV(event)" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Regras de Palavras-Chave -->
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase text-slate-500 dark:text-slate-300">Regras de Agrupamento Automático</span>
+          <div class="flex gap-2">
+            <input type="text" id="novaPalavra" placeholder="Palavra (ex: uber)" class="px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+            <input type="text" id="novaCategoriaRegra" placeholder="Grupo (ex: Transporte)" class="px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+            <button onclick="adicionarRegraCSV()" class="px-3 py-1 bg-indigo-600 text-white text-xs font-semibold rounded-lg">Add Regra</button>
+          </div>
+        </div>
+        <div id="listaRegrasCSV" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Área de texto alternativa -->
+      <div>
+        <label class="block text-xs font-medium mb-1">Ou cole aqui as linhas da fatura (formato: data, título, valor)</label>
+        <textarea id="textoCSVManual" rows="4" placeholder="2027-01-10,Uber *Trip,24.90&#10;2027-01-12,Ifood *Restaurante,58.00" class="w-full p-3 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700"></textarea>
+        <button onclick="analisarTextoColado()" class="mt-2 px-4 py-1.5 bg-slate-800 dark:bg-slate-600 text-white text-xs font-semibold rounded-lg">
+          Analisar Texto Colado
+        </button>
+      </div>
+    </div>
+
+    <!-- Resultado do Raio-X -->
+    <div id="resultadoRaioX" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+        <div class="flex justify-between items-center">
+          <h3 class="text-base font-bold">Total Agrupado da Fatura</h3>
+          <span id="totalFaturaCSV" class="text-lg font-bold text-purple-600 dark:text-purple-400">R$ 0,00</span>
+        </div>
+        <div id="resumoCategoriasCSV" class="space-y-2.5"></div>
+      </div>
+
+      <div class="lg:col-span-7 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 dark:border-slate-700">
+          <h3 class="text-base font-bold">Itens Lidos da Fatura</h3>
+        </div>
+        <div class="overflow-x-auto max-h-[420px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 dark:bg-slate-700/50 sticky top-0">
+              <tr>
+                <th class="py-2.5 px-4">Data</th>
+                <th class="py-2.5 px-4">Estabelecimento / Descrição</th>
+                <th class="py-2.5 px-4">Grupo</th>
+                <th class="py-2.5 px-4 text-right">Valor</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaItensCSV" class="divide-y divide-slate-200 dark:divide-slate-700"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scripts Modulares -->
+  <script src="js/storage.js"></script>
+  <script src="js/csv-analyzer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
