@@ -12,7 +12,7 @@
   <script>
     tailwind.config = {
       darkMode: 'class'
-    }
+    };
   </script>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen font-sans">
@@ -27,8 +27,8 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="text-xl font-bold tracking-tight">FinançasPro</h1>
-            <span id="appVersionBadge" title="Versão e Build carregadas automaticamente" class="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
-              v0.4.0 &bull; build #1
+            <span id="appVersionBadge" title="Versão e Build" class="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
+              v0.3.2 &bull; build #1
             </span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400">Visão Consolidada &bull; Contas Fixas &bull; Raio-X CSV</p>
@@ -37,18 +37,18 @@
 
       <!-- Controles Globais -->
       <div class="flex flex-wrap items-center gap-2">
-        <button onclick="abrirModalCSV()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition flex items-center gap-1.5">
+        <button type="button" data-open-csv class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition flex items-center gap-1.5">
           <span>+ Importar Fatura CSV</span>
         </button>
         <input type="month" id="filtroMes" class="px-3 py-1.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        <button onclick="exportarBackupJSON()" class="px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition">
+        <button type="button" id="btnExportarBackup" class="px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition">
           Backup JSON
         </button>
         <label class="px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 cursor-pointer transition">
           Restaurar
-          <input type="file" accept=".json" onchange="importarBackupJSON(event)" class="hidden" />
+          <input type="file" id="inputRestaurarBackup" accept=".json" class="hidden" />
         </label>
-        <button onclick="alternarTema()" id="btnTema" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition" title="Alternar tema">
+        <button type="button" id="btnTema" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition" title="Alternar tema">
           🌙
         </button>
       </div>
@@ -64,7 +64,7 @@
         <strong class="block text-sm">Fatura CSV integrada ao painel!</strong>
         <span id="textoBannerImportacao"></span>
       </div>
-      <button onclick="document.getElementById('bannerFeedbackImportacao').classList.add('hidden')" class="px-3 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600">
+      <button type="button" id="btnFecharBannerImportacao" class="px-3 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600">
         Fechar
       </button>
     </div>
@@ -76,10 +76,10 @@
         <span id="textoSugestaoRegra"></span>
       </div>
       <div class="flex gap-2">
-        <button onclick="aceitarSugestaoRegra()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">
+        <button type="button" id="btnAceitarSugestaoRegra" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">
           Sim, salvar regra
         </button>
-        <button onclick="fecharSugestaoRegra()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600">
+        <button type="button" id="btnFecharSugestaoRegra" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600">
           Agora não
         </button>
       </div>
@@ -124,7 +124,7 @@
         <p id="totalCartoes" class="text-2xl font-bold mt-2">R$ 0,00</p>
         <div class="flex items-center justify-between gap-2 mt-1">
           <p id="detalheCartoes" class="text-xs text-slate-500 dark:text-slate-400">Líquido (descontando terceiros)</p>
-          <button onclick="abrirModalCSV()" class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:underline shrink-0">+ CSV</button>
+          <button type="button" data-open-csv class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:underline shrink-0">+ CSV</button>
         </div>
       </div>
 
@@ -156,7 +156,7 @@
       </div>
     </section>
 
-    <!-- CAMADA 2: Raio-X por Categoria de Consumo (Integrado na Tela Principal) -->
+    <!-- CAMADA 2: Raio-X por Categoria de Consumo -->
     <section class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -166,9 +166,9 @@
         <div class="flex flex-wrap items-center gap-2">
           <span id="chipFiltroCategoriaAtiva" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
             Filtrando: <strong id="nomeFiltroCategoriaAtiva"></strong>
-            <button onclick="alternarFiltroCategoria(null)" class="ml-1 font-bold hover:text-rose-500">&times;</button>
+            <button type="button" id="btnLimparFiltroCategoria" class="ml-1 font-bold hover:text-rose-500">&times;</button>
           </span>
-          <button onclick="abrirModalRegras()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition">
+          <button type="button" id="btnAbrirModalRegras" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition">
             Regras Automáticas CSV
           </button>
         </div>
@@ -177,14 +177,14 @@
       <div id="gridRaioXCategorias" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"></div>
     </section>
 
-    <!-- CAMADA 3A: Formulário de Novo Lançamento (incluindo Fixas com vencimento) + Gráficos -->
+    <!-- CAMADA 3A: Formulário de Novo Lançamento + Gráficos -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <h2 class="text-lg font-bold mb-4">Novo Lançamento / Conta Fixa</h2>
         <form id="formLancamento" class="space-y-3.5">
           <div>
             <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Tipo de Movimentação</label>
-            <select id="natureza" onchange="aoMudarNatureza()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select id="natureza" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <option value="despesa">Saída / Conta Fixa / Gasto Meu</option>
               <option value="receita">Entrada / Salário</option>
               <option value="terceiro_no_meu_cartao">Terceiro usou meu cartão (Abate da fatura)</option>
@@ -205,7 +205,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium mb-1">Tipo de Conta (Bloco)</label>
-              <select id="tipoConta" onchange="aoMudarTipoConta()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <select id="tipoConta" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 <option value="Casa & Apê">Casa &amp; Apartamento</option>
                 <option value="Cartões">Cartões de Crédito</option>
                 <option value="Empréstimos">Empréstimos</option>
@@ -250,7 +250,7 @@
 
           <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 space-y-2.5">
             <label class="block text-xs font-semibold uppercase text-slate-500 dark:text-slate-300">Repetição / Frequência</label>
-            <select id="recorrencia" onchange="aoMudarRecorrencia()" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
+            <select id="recorrencia" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
               <option value="fixa">Fixa mensal (Repete todo mês como "A Pagar")</option>
               <option value="unica">Única (Só neste mês)</option>
               <option value="parcelada">Parcelada (Repetir por X meses)</option>
@@ -290,7 +290,7 @@
       </div>
     </section>
 
-    <!-- CAMADA 3B: Tabela Unificada do Mês (Contas Fixas, Parcelas e Fatura CSV) -->
+    <!-- CAMADA 3B: Tabela Unificada do Mês -->
     <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
       <div class="p-5 border-b border-slate-200 dark:border-slate-700 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-4">
@@ -299,10 +299,10 @@
             <p class="text-xs text-slate-500 dark:text-slate-400">Clique em <strong>Pendente</strong> para dar baixa e confirmar o valor exato pago no mês (ex: luz/água).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button id="btnToggleExpandirCSV" onclick="alternarExpansaoCSV()" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 hover:bg-purple-200 transition">
+            <button type="button" id="btnToggleExpandirCSV" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 hover:bg-purple-200 transition">
               Expandir fatura CSV
             </button>
-            <select id="filtroBloco" onchange="renderizar()" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
+            <select id="filtroBloco" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
               <option value="Todos">Todos os Blocos</option>
               <option value="Cartões">Cartões de Crédito</option>
               <option value="Casa & Apê">Casa &amp; Apartamento</option>
@@ -310,7 +310,7 @@
               <option value="Terceiros">Terceiros</option>
               <option value="Receita">Entradas / Salário</option>
             </select>
-            <button onclick="carregarExemploJaneiro()" class="px-3 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+            <button type="button" id="btnCarregarExemplo" class="px-3 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
               Carregar exemplo inicial
             </button>
           </div>
@@ -318,19 +318,19 @@
 
         <!-- Filtros Rápidos -->
         <div class="flex flex-wrap items-center gap-2 pt-1">
-          <button id="btnFiltro_todos" onclick="definirFiltroRapido('todos')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">
+          <button type="button" id="btnFiltro_todos" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">
             Ver Tudo
           </button>
-          <button id="btnFiltro_pendentes" onclick="definirFiltroRapido('pendentes')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
+          <button type="button" id="btnFiltro_pendentes" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
             Falta Pagar (Pendentes)
           </button>
-          <button id="btnFiltro_fixas_parcelas" onclick="definirFiltroRapido('fixas_parcelas')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
+          <button type="button" id="btnFiltro_fixas_parcelas" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
             Fixas &amp; Parcelas
           </button>
-          <button id="btnFiltro_csv" onclick="definirFiltroRapido('csv')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
+          <button type="button" id="btnFiltro_csv" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
             Itens Fatura CSV
           </button>
-          <button id="btnFiltro_terceiros" onclick="definirFiltroRapido('terceiros')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
+          <button type="button" id="btnFiltro_terceiros" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
             Terceiros
           </button>
         </div>
@@ -363,7 +363,7 @@
           <h3 class="text-lg font-bold">Importar Fatura CSV (Nubank / Bancos)</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400">Ignora "Pagamento recebido", abate estornos e alimenta o Raio-X e o Painel automaticamente.</p>
         </div>
-        <button onclick="fecharModalCSV()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+        <button type="button" id="btnFecharModalCSV" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -388,7 +388,7 @@
         <p class="text-xs text-slate-600 dark:text-slate-300">Selecione o arquivo <strong>.csv</strong> exportado do app do banco:</p>
         <label class="inline-block px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl cursor-pointer shadow-sm transition">
           Escolher Arquivo .CSV
-          <input type="file" accept=".csv,.txt" onchange="processarArquivoCSV(event)" class="hidden" />
+          <input type="file" id="inputArquivoCSV" accept=".csv,.txt" class="hidden" />
         </label>
       </div>
 
@@ -396,8 +396,8 @@
         <label class="block text-xs font-medium mb-1">Ou cole aqui as linhas CSV da fatura</label>
         <textarea id="textoCSVManual" rows="4" placeholder='date,title,amount&#10;2026-12-06,Uber - NuPay,"39,19"' class="w-full p-3 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700"></textarea>
         <div class="flex justify-end gap-2 mt-2">
-          <button onclick="fecharModalCSV()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-700">Cancelar</button>
-          <button onclick="analisarTextoColado()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white">Importar Texto Colado</button>
+          <button type="button" id="btnCancelarModalCSV" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-700">Cancelar</button>
+          <button type="button" id="btnImportarTextoCSV" class="px-4 py-2 text-xs font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white">Importar Texto Colado</button>
         </div>
       </div>
     </div>
@@ -411,7 +411,7 @@
           <h3 id="tituloModalPagamento" class="text-lg font-bold">Confirmar Pagamento</h3>
           <p id="subtituloModalPagamento" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
         </div>
-        <button onclick="fecharModalPagamento()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+        <button type="button" id="btnFecharModalPagamento" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
       </div>
 
       <div>
@@ -421,12 +421,12 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-        <button id="btnMarcarPendenteModal" onclick="reabrirComoPendenteMes()" class="hidden px-3 py-2 text-xs font-semibold rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+        <button type="button" id="btnMarcarPendenteModal" class="hidden px-3 py-2 text-xs font-semibold rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
           Voltar para Pendente
         </button>
         <div class="flex gap-2 ml-auto">
-          <button onclick="fecharModalPagamento()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-700">Cancelar</button>
-          <button onclick="confirmarPagamentoMes()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
+          <button type="button" id="btnCancelarModalPagamento" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-700">Cancelar</button>
+          <button type="button" id="btnConfirmarPagamento" class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
             Confirmar Pago
           </button>
         </div>
@@ -442,27 +442,34 @@
           <h3 class="text-lg font-bold">Regras de Categorização Automática</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400">Palavras-chave usadas para agrupar automaticamente compras da fatura CSV.</p>
         </div>
-        <button onclick="fecharModalRegras()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+        <button type="button" id="btnFecharModalRegras" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
       </div>
 
       <div class="flex flex-wrap gap-2">
         <input type="text" id="novaPalavra" placeholder="Palavra (ex: uber)" class="flex-1 px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
         <input type="text" id="novaCategoriaRegra" placeholder="Categoria (ex: Transporte & Mobilidade)" class="flex-1 px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
-        <button onclick="adicionarRegraCSV()" class="px-3.5 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-xl">Adicionar</button>
+        <button type="button" id="btnAdicionarRegraCSV" class="px-3.5 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-xl">Adicionar</button>
       </div>
 
       <div id="listaRegrasCSV" class="flex flex-wrap gap-2 max-h-60 overflow-y-auto p-1"></div>
 
       <div class="flex justify-end">
-        <button onclick="fecharModalRegras()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-700">Concluir</button>
+        <button type="button" id="btnConcluirModalRegras" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-700">Concluir</button>
       </div>
     </div>
   </div>
 
-  <!-- Scripts Modulares -->
-  <script src="js/storage.js"></script>
+  <!-- Scripts Modulares em Camadas (Ordem de Dependência) -->
+  <script src="js/version-data.js"></script>
   <script src="js/version.js"></script>
-  <script src="js/csv-analyzer.js"></script>
+  <script src="js/core/utils.js"></script>
+  <script src="js/services/storage-service.js"></script>
+  <script src="js/core/state.js"></script>
+  <script src="js/services/finance-engine.js"></script>
+  <script src="js/services/csv-service.js"></script>
+  <script src="js/ui/charts-ui.js"></script>
+  <script src="js/ui/modals-ui.js"></script>
+  <script src="js/ui/render-ui.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
