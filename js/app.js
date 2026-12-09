@@ -1,6 +1,6 @@
 /**
- * Orquestrador Principal do FinançasPro (v0.4.0)
- * - Conecta eventos da DOM ao store reativo (AppState), serviços de domínio e camada de renderização
+ * Orquestrador da Aplicação (Controllers & Event Listeners)
+ * Conecta eventos da DOM ao store reativo (AppState), serviços de domínio e camada de renderização
  */
 (function initFinancasPro() {
   const inputFiltroMes = document.getElementById('filtroMes');
@@ -13,6 +13,22 @@
   if (StorageService.obterTema() === 'dark') {
     document.documentElement.classList.add('dark');
     document.getElementById('btnTema').textContent = '☀️';
+  }
+
+  // Sincroniza ícone e clique do Modo Privacidade
+  const btnPrivacidade = document.getElementById('btnModoPrivacidade');
+  function atualizarIconePrivacidade() {
+    if (!btnPrivacidade) return;
+    btnPrivacidade.textContent = AppState.modoPrivacidade ? '🙈' : '👁️';
+    btnPrivacidade.title = AppState.modoPrivacidade ? 'Exibir valores' : 'Ocultar valores';
+  }
+  atualizarIconePrivacidade();
+
+  if (btnPrivacidade) {
+    btnPrivacidade.addEventListener('click', () => {
+      AppState.alternarModoPrivacidade();
+      atualizarIconePrivacidade();
+    });
   }
 
   // --- Navegação Rápida de Competência (◀ / ▶ / Hoje) ---
@@ -245,7 +261,7 @@
 
   document.getElementById('btnExportarBackup').addEventListener('click', () => {
     const payload = {
-      versao: window.APP_VERSION_INFO?.version || '0.4.0',
+      versao: window.APP_VERSION_INFO?.version || '0.5.0',
       exportadoEm: new Date().toISOString(),
       mesSelecionado: AppState.mesSelecionado,
       pisoConservador: AppState.pisoConservador,

@@ -98,7 +98,7 @@ const ChartsUI = {
               ticks: {
                 color: corTexto,
                 font: { size: 11 },
-                callback: (v) => `R$ ${v}`
+                callback: (v) => (typeof AppState !== 'undefined' && AppState.modoPrivacidade) ? 'R$ •••' : `R$ ${v}`
               },
               grid: { color: corGrid }
             }

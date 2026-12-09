@@ -2,7 +2,10 @@
  * Utilitários puros de formatação, manipulação de competência (YYYY-MM), datas e sanitização HTML
  */
 const Utils = {
-  formatarMoeda(valor) {
+  formatarMoeda(valor, ignorarPrivacidade = false) {
+    if (!ignorarPrivacidade && typeof AppState !== 'undefined' && AppState.modoPrivacidade) {
+      return 'R$ •••••';
+    }
     const num = Number(valor) || 0;
     return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   },
