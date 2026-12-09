@@ -1,21 +1,39 @@
 /**
- * Módulo de Análise e Categorização de Faturas CSV (Nubank / Bancos)
+ * Módulo Integrado de Análise e Importação de Faturas CSV (Nubank / Bancos)
  * - Parser RFC-4180 (suporta valores entre aspas como "39,19" e "- 1.715,54")
  * - Ignora "Pagamento recebido" e abate estornos (ex: pré-autorizações Uber)
- * - Sincroniza automaticamente o total líquido com o Painel Mensal
+ * - Importa os itens diretamente para o mês ativo no Painel Único, permitindo
+ *   reclassificar categorias com aprendizado automático e marcar itens de terceiros
  */
 let regrasCSV = StorageService.obterRegrasCSV();
-let itensFaturaAtual = [];
-let ultimoIdSincronizadoCSV = null;
+let sugestaoRegraPendente = null;
+
+function abrirModalCSV() {
+  document.getElementById('modalImportarCSV').classList.remove('hidden');
+  document.getElementById('origemFaturaCSV').value = 'Nubank';
+}
+
+function fecharModalCSV() {
+  document.getElementById('modalImportarCSV').classList.add('hidden');
+}
+
+function abrirModalRegras() {
+  renderizarRegrasCSV();
+  document.getElementById('modalRegrasCSV').classList.remove('hidden');
+}
+
+function fecharModalRegras() {
+  document.getElementById('modalRegrasCSV').classList.add('hidden');
+}
 
 function renderizarRegrasCSV() {
   const container = document.getElementById('listaRegrasCSV');
   if (!container) return;
 
   container.innerHTML = regrasCSV.map((regra, idx) => `
-    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600">
+    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600">
       <strong>"${regra.palavra}"</strong> &rarr; ${regra.categoria}
-      <button onclick="removerRegraCSV(${idx})" class="text-rose-500 hover:text-rose-700 font-bold ml-1">&times;</button>
+      <button onclick="removerRegraCSV(${idx})" class="text-rose-500 hover:text-rose-700 font-bold ml-1" title="Remover regra">&times;</button>
     </span>
   `).join('');
 }
@@ -28,28 +46,54 @@ function adicionarRegraCSV() {
 
   if (!palavra || !categoria) return;
 
-  regrasCSV.push({ palavra, categoria });
-  StorageService.salvarRegrasCSV(regrasCSV);
+  salvarNovaRegraEAplicar(palavra, categoria);
   palavraInput.value = '';
   catInput.value = '';
   renderizarRegrasCSV();
-
-  if (itensFaturaAtual.length > 0) {
-    recategorizarEExibir(false);
-  }
 }
 
 function removerRegraCSV(index) {
   regrasCSV.splice(index, 1);
   StorageService.salvarRegrasCSV(regrasCSV);
   renderizarRegrasCSV();
-
-  if (itensFaturaAtual.length > 0) {
-    recategorizarEExibir(false);
-  }
 }
 
-function classificarDescricao(titulo) {
+function salvarNovaRegraEAplicar(palavra, categoria) {
+  const termo = palavra.trim().toLowerCase();
+  if (!termo || !categoria) return;
+
+  const existente = regrasCSV.find(r => r.palavra === termo);
+  if (existente) {
+    existente.categoria = categoria;
+  } else {
+    regrasCSV.push({ palavra: termo, categoria });
+  }
+  StorageService.salvarRegrasCSV(regrasCSV);
+
+  // Reclassifica itens importados do mês atual que correspondam ao termo
+  const mesAtual = inputFiltroMes.value;
+  lancamentos.forEach(item => {
+    if (item.importadoCSV && item.mesInicio === mesAtual && item.descricao.toLowerCase().includes(termo)) {
+      item.categoria = categoria;
+    }
+  });
+  StorageService.salvarLancamentos(lancamentos);
+  fecharSugestaoRegra();
+  renderizar();
+}
+
+function aceitarSugestaoRegra() {
+  if (!sugestaoRegraPendente) return;
+  salvarNovaRegraEAplicar(sugestaoRegraPendente.palavra, sugestaoRegraPendente.categoria);
+}
+
+function fecharSugestaoRegra() {
+  sugestaoRegraPendente = null;
+  const banner = document.getElementById('bannerSugestaoRegra');
+  if (banner) banner.classList.add('hidden');
+}
+
+function classificarDescricaoCSV(titulo) {
   const lower = titulo.toLowerCase();
   for (const regra of regrasCSV) {
     if (lower.includes(regra.palavra)) {
@@ -57,6 +101,19 @@ function classificarDescricao(titulo) {
     }
   }
   return 'Outros Gastos';
+}
+
+// Extrai uma palavra-chave limpa da descrição para sugerir regra automática
+function extrairPalavraChaveSugerida(descricao) {
+  const limpo = descricao
+    .toLowerCase()
+    .replace(/^(pg \*|mp \*|uber \*|ifood \*|pag\*|mercadopago\*)/i, '')
+    .replace(/\s*-\s*parcela\s*\d+\/\d+/i, '')
+    .replace(/[^a-záéíóúãõâêîôûç0-9\s]/gi, ' ')
+    .trim();
+
+  const palavras = limpo.split(/\s+/).filter(p => p.length >= 3);
+  return palavras.slice(0, 2).join(' ') || limpo;
 }
 
 // Faz split respeitando aspas duplas (ex: 2026-12-06,Uber - NuPay,"39,19")
@@ -132,8 +189,7 @@ function processarArquivoCSV(event) {
 
   const reader = new FileReader();
   reader.onload = function(e) {
-    itensFaturaAtual = parseLinhasCSV(e.target.result);
-    recategorizarEExibir(true);
+    importarItensCSVParaMes(parseLinhasCSV(e.target.result));
   };
   reader.readAsText(file, 'UTF-8');
   event.target.value = '';
@@ -141,141 +197,92 @@ function processarArquivoCSV(event) {
 
 function analisarTextoColado() {
   const texto = document.getElementById('textoCSVManual').value;
-  itensFaturaAtual = parseLinhasCSV(texto);
-  recategorizarEExibir(true);
+  importarItensCSVParaMes(parseLinhasCSV(texto));
 }
 
-function recategorizarEExibir(sincronizarComPainel = true) {
-  const painelResultado = document.getElementById('resultadoRaioX');
-  if (itensFaturaAtual.length === 0) {
+function importarItensCSVParaMes(itensBrutos) {
+  if (!itensBrutos || itensBrutos.length === 0) {
     alert('Nenhum lançamento válido encontrado no CSV. Verifique o formato (date,title,amount).');
     return;
   }
 
-  painelResultado.classList.remove('hidden');
-
-  let totalLiquidoFatura = 0;
-  let totalPagamentosIgnorados = 0;
-  let totalEstornosAbatidos = 0;
-  const agrupado = {};
-
-  const itensClassificados = itensFaturaAtual.map(item => {
-    if (item.isPagamentoFatura) {
-      totalPagamentosIgnorados += Math.abs(item.valor);
-      return { ...item, grupo: 'Pagamento Fatura Anterior (Ignorado)' };
-    }
-
-    const grupo = classificarDescricao(item.titulo);
-    totalLiquidoFatura += item.valor;
-    if (item.valor < 0) {
-      totalEstornosAbatidos += Math.abs(item.valor);
-    }
-
-    agrupado[grupo] = (agrupado[grupo] || 0) + item.valor;
-    return { ...item, grupo };
-  });
-
-  totalLiquidoFatura = Math.round(totalLiquidoFatura * 100) / 100;
-
-  document.getElementById('totalFaturaCSV').textContent = formatarMoeda(totalLiquidoFatura);
-  document.getElementById('contadorItensCSV').textContent = `${itensClassificados.length} linhas lidas`;
-
-  const detalhesExtras = [];
-  if (totalEstornosAbatidos > 0) {
-    detalhesExtras.push(`Estornos abatidos: -${formatarMoeda(totalEstornosAbatidos)}`);
-  }
-  if (totalPagamentosIgnorados > 0) {
-    detalhesExtras.push(`Pgto anterior ignorado: ${formatarMoeda(totalPagamentosIgnorados)}`);
-  }
-  document.getElementById('infoEstornosPagamentos').textContent = detalhesExtras.join(' • ');
-
-  const gruposOrdenados = Object.entries(agrupado)
-    .filter(([, val]) => Math.abs(val) > 0.009)
-    .sort((a, b) => b[1] - a[1]);
-
-  document.getElementById('resumoCategoriasCSV').innerHTML = gruposOrdenados.map(([grupo, valor]) => {
-    const pct = totalLiquidoFatura > 0 ? Math.max(0, Math.round((valor / totalLiquidoFatura) * 100)) : 0;
-    return `
-      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700">
-        <div class="flex justify-between text-sm font-semibold mb-1">
-          <span>${grupo}</span>
-          <span>${formatarMoeda(valor)} <span class="text-xs text-slate-400">(${pct}%)</span></span>
-        </div>
-        <div class="w-full bg-slate-200 dark:bg-slate-600 h-2 rounded-full overflow-hidden">
-          <div class="bg-purple-600 h-2 rounded-full" style="width: ${pct}%"></div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  document.getElementById('tabelaItensCSV').innerHTML = itensClassificados.map(item => {
-    const isIgnorado = item.isPagamentoFatura;
-    const isEstorno = !isIgnorado && item.valor < 0;
-    const rowClass = isIgnorado ? 'opacity-50 bg-slate-100/50 dark:bg-slate-800' : 'hover:bg-slate-50 dark:hover:bg-slate-700/40';
-    const valClass = isIgnorado
-      ? 'text-slate-400 line-through'
-      : isEstorno
-        ? 'text-emerald-600 dark:text-emerald-400'
-        : 'text-slate-800 dark:text-slate-100';
-
-    return `
-      <tr class="${rowClass}">
-        <td class="py-2 px-4 text-slate-500 whitespace-nowrap">${item.data}</td>
-        <td class="py-2 px-4 font-medium">${item.titulo}</td>
-        <td class="py-2 px-4">
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${isIgnorado ? 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300' : 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300'}">
-            ${item.grupo}
-          </span>
-        </td>
-        <td class="py-2 px-4 text-right font-bold whitespace-nowrap ${valClass}">${formatarMoeda(item.valor)}</td>
-      </tr>
-    `;
-  }).join('');
-
-  if (sincronizarComPainel && totalLiquidoFatura > 0) {
-    contabilizarFaturaNoPainel(totalLiquidoFatura);
-  }
-}
-
-function contabilizarFaturaNoPainel(valorLiquido) {
   const mesAtual = inputFiltroMes.value;
   const origemCartao = document.getElementById('origemFaturaCSV').value;
-  const descricaoPadrao = `Fatura ${origemCartao} (Importada CSV)`;
+  const modoImportacao = document.getElementById('modoImportacaoCSV').value;
+
+  // Se modo = substituir, remove importações anteriores deste cartão neste mês
+  if (modoImportacao === 'substituir') {
+    lancamentos = lancamentos.filter(
+      l => !(l.mesInicio === mesAtual && l.origem === origemCartao && l.importadoCSV === true)
+    );
+  }
+
+  let totalLiquido = 0;
+  let totalEstornos = 0;
+  let qtdIgnorados = 0;
+  let qtdImportados = 0;
+  const baseId = Date.now();
+
+  itensBrutos.forEach((item, idx) => {
+    if (item.isPagamentoFatura) {
+      qtdIgnorados++;
+      return;
+    }
+
+    const categoria = classificarDescricaoCSV(item.titulo);
+    totalLiquido += item.valor;
+    if (item.valor < 0) {
+      totalEstornos += Math.abs(item.valor);
+    }
+
+    lancamentos.push({
+      id: baseId + idx + 1,
+      natureza: 'despesa',
+      descricao: item.titulo,
+      valor: item.valor,
+      tipoConta: 'Cartões',
+      categoria,
+      origem: origemCartao,
+      mesInicio: mesAtual,
+      recorrencia: 'unica',
+      qtdParcelas: null,
+      mesFim: mesAtual,
+      importadoCSV: true,
+      dataCompra: item.data,
+      terceiroNoCartao: false,
+      pagamentosPorMes: {}
+    });
+    qtdImportados++;
+  });
+
+  totalLiquido = Math.round(totalLiquido * 100) / 100;
+  StorageService.salvarLancamentos(lancamentos);
+
+  // Expande automaticamente o Raio-X e fecha o modal
+  expandirItensCSVTabela = true;
+  fecharModalCSV();
+  document.getElementById('textoCSVManual').value = '';
+  renderizar();
+
+  // Exibe feedback no topo do painel
+  const banner = document.getElementById('bannerFeedbackImportacao');
+  const detalhes = [];
+  detalhes.push(`${qtdImportados} itens importados para ${origemCartao} (${formatarMoeda(totalLiquido)} líquido)`);
+  if (totalEstornos > 0) detalhes.push(`estornos abatidos: -${formatarMoeda(totalEstornos)}`);
+  if (qtdIgnorados > 0) detalhes.push(`${qtdIgnorados} pgto(s) anterior(es) ignorado(s)`);
+
+  document.getElementById('textoBannerImportacao').textContent = detalhes.join(' • ');
+  banner.classList.remove('hidden');
+}
+
+function removerFaturaCSVDoMes(origemCartao) {
+  const mesAtual = inputFiltroMes.value;
+  if (!confirm(`Remover todos os itens importados via CSV de "${origemCartao}" no mês ${mesAtual}?`)) return;
 
   lancamentos = lancamentos.filter(
     l => !(l.mesInicio === mesAtual && l.origem === origemCartao && l.importadoCSV === true)
   );
-
-  const novoId = Date.now();
-  lancamentos.push({
-    id: novoId,
-    natureza: 'despesa',
-    descricao: descricaoPadrao,
-    valor: valorLiquido,
-    tipoConta: 'Cartões',
-    origem: origemCartao,
-    mesInicio: mesAtual,
-    recorrencia: 'unica',
-    qtdParcelas: null,
-    mesFim: mesAtual,
-    importadoCSV: true
-  });
-
-  ultimoIdSincronizadoCSV = novoId;
   StorageService.salvarLancamentos(lancamentos);
+  document.getElementById('bannerFeedbackImportacao').classList.add('hidden');
   renderizar();
-
-  const banner = document.getElementById('bannerSincronizacaoCSV');
-  document.getElementById('textoBannerCSV').textContent =
-    `${descricaoPadrao} no valor de ${formatarMoeda(valorLiquido)} lançada no mês ${mesAtual}.`;
-  banner.classList.remove('hidden');
-}
-
-function desfazerContabilizacaoCSV() {
-  if (!ultimoIdSincronizadoCSV) return;
-  lancamentos = lancamentos.filter(l => l.id !== ultimoIdSincronizadoCSV);
-  ultimoIdSincronizadoCSV = null;
-  StorageService.salvarLancamentos(lancamentos);
-  renderizar();
-  document.getElementById('bannerSincronizacaoCSV').classList.add('hidden');
 }

@@ -1,5 +1,5 @@
 /**
- * Módulo de Persistência Local (localStorage) e Backup JSON
+ * Módulo de Persistência Local (localStorage), Migração Segura e Backup JSON
  */
 const StorageService = {
   KEYS: {
@@ -11,14 +11,50 @@ const StorageService = {
 
   MES_INICIAL_PADRAO: '2027-01',
 
+  CATEGORIAS_PADRAO: [
+    'Casa & Contas Fixas',
+    'Transporte & Mobilidade',
+    'Alimentação & Delivery',
+    'Supermercado',
+    'Assinaturas & Serviços',
+    'Farmácia & Saúde',
+    'Compras Parceladas',
+    'Empréstimos & Crédito',
+    'Lazer & Outros',
+    'Terceiros',
+    'Outros Gastos'
+  ],
+
   obterLancamentos() {
     try {
       const raw = localStorage.getItem(this.KEYS.LANCAMENTOS);
-      return raw ? JSON.parse(raw) : [];
+      const lista = raw ? JSON.parse(raw) : [];
+      return this.migrarLancamentos(lista);
     } catch (e) {
       console.error('Erro ao ler lançamentos:', e);
       return [];
     }
+  },
+
+  // Garante retrocompatibilidade com registros criados nas versões v0.1 a v0.3
+  migrarLancamentos(lista) {
+    if (!Array.isArray(lista)) return [];
+    return lista.map(item => {
+      let categoria = item.categoria;
+      if (!categoria) {
+        if (item.natureza === 'receita') categoria = 'Salário & Entradas';
+        else if (item.tipoConta === 'Casa & Apê') categoria = 'Casa & Contas Fixas';
+        else if (item.tipoConta === 'Empréstimos') categoria = 'Empréstimos & Crédito';
+        else if (item.tipoConta === 'Terceiros' || item.natureza === 'terceiro_no_meu_cartao') categoria = 'Terceiros';
+        else categoria = 'Outros Gastos';
+      }
+      return {
+        ...item,
+        categoria,
+        diaVencimento: item.diaVencimento || null,
+        pagamentosPorMes: item.pagamentosPorMes || {}
+      };
+    });
   },
 
   salvarLancamentos(lista) {
@@ -43,12 +79,14 @@ const StorageService = {
       { palavra: 'patinetes', categoria: 'Transporte & Mobilidade' },
       { palavra: 'ifood', categoria: 'Alimentação & Delivery' },
       { palavra: 'fresgo', categoria: 'Alimentação & Delivery' },
-      { palavra: 'mercado', categoria: 'Alimentação & Delivery' },
+      { palavra: 'mercado', categoria: 'Supermercado' },
+      { palavra: 'carrefour', categoria: 'Supermercado' },
+      { palavra: 'assai', categoria: 'Supermercado' },
       { palavra: 'drogaria', categoria: 'Farmácia & Saúde' },
       { palavra: 'farmacia', categoria: 'Farmácia & Saúde' },
       { palavra: 'parcela', categoria: 'Compras Parceladas' },
-      { palavra: 'netflix', categoria: 'Assinaturas' },
-      { palavra: 'spotify', categoria: 'Assinaturas' }
+      { palavra: 'netflix', categoria: 'Assinaturas & Serviços' },
+      { palavra: 'spotify', categoria: 'Assinaturas & Serviços' }
     ];
     try {
       const raw = localStorage.getItem(this.KEYS.REGRAS_CSV);
@@ -70,47 +108,59 @@ const StorageService = {
         descricao: 'Salário Mensal',
         valor: 4100.00,
         tipoConta: 'Receita',
+        categoria: 'Salário & Entradas',
         origem: 'Débito / Pix',
         mesInicio: '2027-01',
         recorrencia: 'fixa',
         qtdParcelas: null,
-        mesFim: null
+        mesFim: null,
+        diaVencimento: 5,
+        pagamentosPorMes: { '2027-01': { pago: true, valorPago: 4100.00 } }
       },
       {
         id: 102,
         natureza: 'despesa',
-        descricao: 'Fatura Cartão Nubank',
-        valor: 1533.06,
-        tipoConta: 'Cartões',
-        origem: 'Nubank',
+        descricao: 'Parcela Apartamento',
+        valor: 1384.01,
+        tipoConta: 'Casa & Apê',
+        categoria: 'Casa & Contas Fixas',
+        origem: 'Débito / Pix',
         mesInicio: '2027-01',
-        recorrencia: 'unica',
+        recorrencia: 'fixa',
         qtdParcelas: null,
-        mesFim: '2027-01'
+        mesFim: null,
+        diaVencimento: 10,
+        pagamentosPorMes: { '2027-01': { pago: true, valorPago: 1384.01 } }
       },
       {
         id: 103,
         natureza: 'despesa',
-        descricao: 'Parcela Apartamento',
-        valor: 1384.01,
+        descricao: 'Conta de Luz (Enel)',
+        valor: 185.00,
         tipoConta: 'Casa & Apê',
+        categoria: 'Casa & Contas Fixas',
         origem: 'Débito / Pix',
         mesInicio: '2027-01',
         recorrencia: 'fixa',
         qtdParcelas: null,
-        mesFim: null
+        mesFim: null,
+        diaVencimento: 15,
+        pagamentosPorMes: {}
       },
       {
         id: 104,
         natureza: 'despesa',
-        descricao: 'Contas de Casa',
-        valor: 380.00,
+        descricao: 'Internet Fibra + Água',
+        valor: 195.00,
         tipoConta: 'Casa & Apê',
+        categoria: 'Casa & Contas Fixas',
         origem: 'Débito / Pix',
         mesInicio: '2027-01',
         recorrencia: 'fixa',
         qtdParcelas: null,
-        mesFim: null
+        mesFim: null,
+        diaVencimento: 20,
+        pagamentosPorMes: {}
       },
       {
         id: 105,
@@ -118,11 +168,14 @@ const StorageService = {
         descricao: 'Seguro (Cartão do Pai)',
         valor: 134.00,
         tipoConta: 'Terceiros',
+        categoria: 'Terceiros',
         origem: 'Cartão do Pai',
         mesInicio: '2027-01',
         recorrencia: 'parcelada',
         qtdParcelas: 10,
-        mesFim: '2027-10'
+        mesFim: '2027-10',
+        diaVencimento: 12,
+        pagamentosPorMes: {}
       }
     ];
   }
