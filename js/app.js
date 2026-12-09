@@ -486,6 +486,21 @@
     RenderUI.atualizarTudo();
   });
 
+  document.getElementById('btnExportarCSV').addEventListener('click', () => {
+  const ativos = FinanceEngine.obterItensDoMes(AppState.lancamentos, AppState.mesSelecionado);
+  const filtrados = FinanceEngine.filtrarItens(ativos, {
+    filtroBloco: AppState.filtroBlocoAtivo,
+    filtroCategoria: AppState.filtroCategoriaAtiva,
+    filtroRapido: AppState.filtroRapidoAtivo,
+    termoBusca: AppState.termoBusca
+  });
+
+  const resultado = CsvService.exportarLancamentosCSV(filtrados, AppState.mesSelecionado);
+  if (!resultado.ok) {
+    alert(resultado.mensagem);
+  }
+  });
+
   // --- Delegação de Eventos da Tabela ---
   const tabelaCorpo = document.getElementById('tabelaCorpo');
 

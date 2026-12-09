@@ -221,5 +221,89 @@ const CsvService = {
       AppState.regrasCSV.splice(index, 1);
       AppState.persistirRegrasCSV();
     }
-  }
+  },
+  
+  _escaparCampoCSV(valor) {
+    const texto = String(valor ?? '').replace(/"/g, '""');
+    if (texto.includes(';') || texto.includes('"') || texto.includes('\n')) {
+      return `"${texto}"`;
+    }
+    return texto;
+  },
+
+  _formatarNumeroCSV(valor) {
+    const num = Number(valor) || 0;
+    return num.toFixed(2).replace('.', ',');
+  },
+
+  exportarLancamentosCSV(itens, mesSelecionado) {
+    if (!Array.isArray(itens) || itens.length === 0) {
+      return { ok: false, mensagem: 'Não há lançamentos visíveis nos filtros atuais para exportar.' };
+    }
+
+    const cabecalho = [
+      'Competência',
+      'Data / Vencimento',
+      'Descrição',
+      'Categoria',
+      'Bloco / Tipo',
+      'Origem / Cartão',
+      'Recorrência / Parcela',
+      'Status',
+      'Terceiro no Cartão',
+      'Valor Previsto (R$)',
+      'Valor Pago (R$)'
+    ];
+
+    const linhas = itens.map(item => {
+      let dataOuDia = '-';
+      if (item.importadoCSV && item.dataCompra) {
+        dataOuDia = item.dataCompra;
+      } else if (item.diaVencimento) {
+        dataOuDia = `Dia ${String(item.diaVencimento).padStart(2, '0')}`;
+      }
+
+      let recorrenciaTexto = item.importadoCSV ? 'Fatura CSV' : 'Única';
+      if (item.recorrencia === 'fixa') {
+        recorrenciaTexto = 'Fixa mensal';
+      } else if (item.recorrencia === 'parcelada') {
+        recorrenciaTexto = `Parcela ${item.parcelaAtual || 1}/${item.qtdParcelas || 1}`;
+      }
+
+      const statusTexto = item.pagoNoMes ? 'Pago' : 'Pendente';
+      const terceiroTexto = (item.terceiroNoCartao || item.tipoConta === 'Terceiros') ? 'Sim' : 'Não';
+      const valorPrevisto = this._formatarNumeroCSV(item.valor);
+      const valorPago = item.pagoNoMes ? this._formatarNumeroCSV(item.valorNoMes) : '0,00';
+
+      return [
+        mesSelecionado,
+        dataOuDia,
+        item.descricao || '',
+        item.categoria || 'Outros Gastos',
+        item.tipoConta || '',
+        item.origem || '',
+        recorrenciaTexto,
+        statusTexto,
+        terceiroTexto,
+        valorPrevisto,
+        valorPago
+      ]
+        .map(campo => this._escaparCampoCSV(campo))
+        .join(';');
+    });
+
+    const conteudoCSV = '\uFEFF' + [cabecalho.join(';'), ...linhas].join('\r\n');
+    const blob = new Blob([conteudoCSV], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `financas-pro-${mesSelecionado}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    return { ok: true, quantidade: itens.length };
+  },
 };
