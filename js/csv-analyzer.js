@@ -85,7 +85,7 @@ function converterValorMoedaCSV(raw) {
   let limpo = String(raw)
     .replace(/^"|"$/g, '')
     .replace(/R\$/gi, '')
-    .replace(/\s+/g, '') // remove espaços (inclusive entre '-' e o número)
+    .replace(/\s+/g, '')
     .trim();
 
   if (limpo.includes(',')) {
@@ -95,12 +95,10 @@ function converterValorMoedaCSV(raw) {
 }
 
 function parseLinhasCSV(texto) {
-  const linhas = texto.split(/?
-/).map(l => l.trim()).filter(Boolean);
+  const linhas = texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const itens = [];
 
   linhas.forEach((linha, idx) => {
-    // Ignora cabeçalho padrão (date,title,amount)
     if (idx === 0 && (linha.toLowerCase().includes('amount') || linha.toLowerCase().includes('valor') || linha.toLowerCase().includes('title'))) {
       return;
     }
@@ -191,7 +189,6 @@ function recategorizarEExibir(sincronizarComPainel = true) {
   }
   document.getElementById('infoEstornosPagamentos').textContent = detalhesExtras.join(' • ');
 
-  // Ordena categorias do maior gasto líquido para o menor
   const gruposOrdenados = Object.entries(agrupado)
     .filter(([, val]) => Math.abs(val) > 0.009)
     .sort((a, b) => b[1] - a[1]);
@@ -245,7 +242,6 @@ function contabilizarFaturaNoPainel(valorLiquido) {
   const origemCartao = document.getElementById('origemFaturaCSV').value;
   const descricaoPadrao = `Fatura ${origemCartao} (Importada CSV)`;
 
-  // Remove importação anterior do mesmo cartão no mesmo mês para evitar duplicidade ao reimportar
   lancamentos = lancamentos.filter(
     l => !(l.mesInicio === mesAtual && l.origem === origemCartao && l.importadoCSV === true)
   );
