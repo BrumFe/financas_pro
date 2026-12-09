@@ -8,6 +8,7 @@ const AppState = {
   pisoConservador: StorageService.obterPisoConservador(),
   holeritesMensais: StorageService.obterHoleritesMensais(),
   ganhosSazonais: StorageService.obterGanhosSazonais(),
+  modoPrivacidade: StorageService.obterModoPrivacidade(),
   filtroRapidoAtivo: 'todos', // 'todos' | 'pendentes' | 'fixas_parcelas' | 'csv' | 'terceiros'
   filtroBlocoAtivo: 'Todos',
   filtroCategoriaAtiva: null,
@@ -57,5 +58,11 @@ const AppState = {
     this.mesSelecionado = mes;
     StorageService.salvarUltimoMes(mes);
     if (notificarUI) this.notificar();
+  },
+
+  alternarModoPrivacidade() {
+    this.modoPrivacidade = !this.modoPrivacidade;
+    StorageService.salvarModoPrivacidade(this.modoPrivacidade);
+    this.notificar();
   }
 };

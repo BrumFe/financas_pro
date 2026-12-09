@@ -10,7 +10,8 @@ const StorageService = {
     PISO_CONSERVADOR: 'financas_pro_piso_conservador_v4',
     HOLERITES_MENSAIS: 'financas_pro_holerites_mensais_v4',
     GANHOS_SAZONAIS: 'financas_pro_ganhos_sazonais_v4',
-    ULTIMO_BACKUP: 'financas_pro_ultimo_backup_v4'
+    ULTIMO_BACKUP: 'financas_pro_ultimo_backup_v4',
+    PRIVACIDADE: 'financas_pro_privacidade_v4'
   },
 
   PISO_CONSERVADOR_PADRAO: 4227.31,
@@ -172,6 +173,14 @@ const StorageService = {
 
   salvarTema(tema) {
     this._gravarSeguro(this.KEYS.TEMA, tema);
+  },
+
+  obterModoPrivacidade() {
+    return localStorage.getItem(this.KEYS.PRIVACIDADE) === 'true';
+  },
+
+  salvarModoPrivacidade(ativo) {
+    this._gravarSeguro(this.KEYS.PRIVACIDADE, ativo ? 'true' : 'false');
   },
 
   registrarBackupRealizado() {
