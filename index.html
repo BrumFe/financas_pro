@@ -3,466 +3,320 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#4f46e5" />
-  <title>FinançasPro - Controle Financeiro Unificado</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/styles.css" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class'
-    }
-  </script>
+  <title>FinançasPro — Controle Unificado &amp; Holerite</title>
+  <link rel="stylesheet" href="src/css/tokens.css" />
+  <link rel="stylesheet" href="src/css/layout.css" />
+  <link rel="stylesheet" href="src/css/components.css" />
 </head>
-<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen font-sans">
-
-  <!-- Cabeçalho -->
-  <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-sm">
-          R$
-        </div>
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-xl font-bold tracking-tight">FinançasPro</h1>
-            <span id="appVersionBadge" title="Versão e Build carregadas automaticamente" class="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
-              v0.4.0 &bull; build #1
-            </span>
-          </div>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Visão Consolidada &bull; Contas Fixas &bull; Raio-X CSV</p>
-        </div>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot"></div>
+      <div>
+        <h1>FinançasPro <span id="versionBadge" class="badge-version">v0.3.1 • build #1</span></h1>
+        <p class="subtitle">Painel Unificado • Contas Fixas, Cartões &amp; Holerite</p>
       </div>
+    </div>
 
-      <!-- Controles Globais -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="abrirModalCSV()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition flex items-center gap-1.5">
-          <span>+ Importar Fatura CSV</span>
-        </button>
-        <input type="month" id="filtroMes" class="px-3 py-1.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        <button onclick="exportarBackupJSON()" class="px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition">
-          Backup JSON
-        </button>
-        <label class="px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 cursor-pointer transition">
-          Restaurar
-          <input type="file" accept=".json" onchange="importarBackupJSON(event)" class="hidden" />
-        </label>
-        <button onclick="alternarTema()" id="btnTema" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition" title="Alternar tema">
-          🌙
-        </button>
-      </div>
+    <div class="topbar-actions">
+      <button id="btnOpenPayslip" class="btn btn-accent">+ Holerite &amp; Entradas</button>
+      <button id="btnOpenExpense" class="btn btn-primary">+ Nova Despesa / Fixa</button>
+      <button id="btnOpenCsv" class="btn btn-secondary">Importar Fatura CSV</button>
+      <button id="btnExportBackup" class="btn btn-ghost" title="Exportar Backup JSON">Backup</button>
     </div>
   </header>
 
-  <!-- PAINEL PRINCIPAL UNIFICADO -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-    <!-- Banner de Feedback de Importação CSV -->
-    <div id="bannerFeedbackImportacao" class="hidden p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 flex flex-wrap items-center justify-between gap-3">
-      <div class="text-xs text-emerald-800 dark:text-emerald-200">
-        <strong class="block text-sm">Fatura CSV integrada ao painel!</strong>
-        <span id="textoBannerImportacao"></span>
+  <main class="container">
+    <!-- Navegação de Mês -->
+    <section class="month-bar">
+      <div class="month-nav">
+        <button id="btnPrevMonth" class="btn-icon" aria-label="Mês anterior">&larr;</button>
+        <h2 id="currentMonthLabel">Dezembro 2026</h2>
+        <button id="btnNextMonth" class="btn-icon" aria-label="Próximo mês">&rarr;</button>
       </div>
-      <button onclick="document.getElementById('bannerFeedbackImportacao').classList.add('hidden')" class="px-3 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600">
-        Fechar
-      </button>
-    </div>
-
-    <!-- Banner de Aprendizado Automático de Regra -->
-    <div id="bannerSugestaoRegra" class="hidden p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700 flex flex-wrap items-center justify-between gap-3">
-      <div class="text-xs text-indigo-900 dark:text-indigo-200">
-        <strong class="block text-sm">Automatizar essa classificação?</strong>
-        <span id="textoSugestaoRegra"></span>
-      </div>
-      <div class="flex gap-2">
-        <button onclick="aceitarSugestaoRegra()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">
-          Sim, salvar regra
-        </button>
-        <button onclick="fecharSugestaoRegra()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600">
-          Agora não
-        </button>
-      </div>
-    </div>
-
-    <!-- CAMADA 1A: Resumo Executivo do Mês -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Salário / Entradas</span>
-        <p id="cardReceitas" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">R$ 0,00</p>
-        <p class="text-[11px] text-slate-400 mt-1">Receita total do mês</p>
-      </div>
-      <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Custo Real do Mês</span>
-        <p id="cardDespesas" class="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">R$ 0,00</p>
-        <p id="subtextoAbatimento" class="text-[11px] text-slate-400 mt-1">Líquido após reembolsos</p>
-      </div>
-      <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sobra Real do Mês</span>
-        <p id="cardSobra" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">R$ 0,00</p>
-        <div class="flex items-center gap-2 mt-1.5">
-          <div class="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
-            <div id="barraProgresso" class="bg-indigo-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
-          </div>
-          <span id="percentualGasto" class="text-[11px] font-bold text-slate-500 dark:text-slate-300">0%</span>
-        </div>
-      </div>
-      <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-amber-300/70 dark:border-amber-700/60 shadow-sm">
-        <span class="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Falta Pagar no Mês</span>
-        <p id="cardFaltaPagar" class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">R$ 0,00</p>
-        <p id="subtextoFaltaPagar" class="text-[11px] text-slate-400 mt-1">0 pendente(s) &bull; Pago: R$ 0,00</p>
+      <div class="month-meta">
+        <span id="payslipStatusPill" class="pill pill-conservative">Base Conservadora (R$ 4.227,31)</span>
+        <button id="btnConfigureBase" class="btn-link">Configurar Piso Salarial</button>
       </div>
     </section>
 
-    <!-- CAMADA 1B: 4 Blocos por Tipo de Conta / Local -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border-l-4 border-purple-600 border-y border-r border-slate-200 dark:border-slate-700 shadow-sm">
-        <div class="flex justify-between items-center">
-          <span class="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">Cartões de Crédito</span>
-          <span class="text-xs bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full" id="qtdCartoes">0 itens</span>
+    <!-- KPIs Principais -->
+    <section class="kpi-grid">
+      <article class="kpi-card kpi-income" id="cardIncome" title="Clique para editar o holerite ou ganhos extras deste mês">
+        <div class="kpi-header">
+          <span>Entradas Totais do Mês</span>
+          <span class="kpi-tag" id="incomeSourceTag">Piso Conservador</span>
         </div>
-        <p id="totalCartoes" class="text-2xl font-bold mt-2">R$ 0,00</p>
-        <div class="flex items-center justify-between gap-2 mt-1">
-          <p id="detalheCartoes" class="text-xs text-slate-500 dark:text-slate-400">Líquido (descontando terceiros)</p>
-          <button onclick="abrirModalCSV()" class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:underline shrink-0">+ CSV</button>
-        </div>
-      </div>
+        <div class="kpi-value" id="kpiIncome">R$ 4.227,31</div>
+        <div class="kpi-sub" id="kpiIncomeBreakdown">Base: R$ 4.227,31 • Extras/Sazonais: R$ 0,00</div>
+      </article>
 
-      <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border-l-4 border-amber-500 border-y border-r border-slate-200 dark:border-slate-700 shadow-sm">
-        <div class="flex justify-between items-center">
-          <span class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Empréstimos</span>
-          <span class="text-xs bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full" id="qtdEmprestimos">0 itens</span>
+      <article class="kpi-card kpi-expense">
+        <div class="kpi-header">
+          <span>Saídas Comprometidas</span>
+          <span class="kpi-tag" id="paidProgressTag">0% pago</span>
         </div>
-        <p id="totalEmprestimos" class="text-2xl font-bold mt-2">R$ 0,00</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Parcelas de crédito / banco</p>
-      </div>
+        <div class="kpi-value" id="kpiExpense">R$ 0,00</div>
+        <div class="kpi-sub" id="kpiExpenseBreakdown">Fixas: R$ 0,00 • Variáveis/Cartão: R$ 0,00</div>
+      </article>
 
-      <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border-l-4 border-sky-600 border-y border-r border-slate-200 dark:border-slate-700 shadow-sm">
-        <div class="flex justify-between items-center">
-          <span class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Casa &amp; Apartamento</span>
-          <span class="text-xs bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded-full" id="qtdCasa">0 itens</span>
+      <article class="kpi-card kpi-balance">
+        <div class="kpi-header">
+          <span>Saldo Livre Projetado</span>
+          <span class="kpi-tag" id="healthTag">Saudável</span>
         </div>
-        <p id="totalCasa" class="text-2xl font-bold mt-2">R$ 0,00</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Apê, luz, água, internet</p>
-      </div>
+        <div class="kpi-value" id="kpiBalance">R$ 4.227,31</div>
+        <div class="kpi-sub" id="kpiBaseCoverage">Cobertura sobre piso garantido: 100%</div>
+      </article>
 
-      <div class="bg-white dark:bg-slate-800 rounded-2xl p-5 border-l-4 border-teal-600 border-y border-r border-slate-200 dark:border-slate-700 shadow-sm">
-        <div class="flex justify-between items-center">
-          <span class="text-xs font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">Terceiros (Líquido)</span>
-          <span class="text-xs bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded-full" id="qtdTerceiros">0 itens</span>
+      <article class="kpi-card kpi-seasonal">
+        <div class="kpi-header">
+          <span>Extras &amp; Sazonais (Ano)</span>
+          <span class="kpi-tag">PLR / 13º / Plantões</span>
         </div>
-        <p id="totalTerceiros" class="text-2xl font-bold mt-2">R$ 0,00</p>
-        <p id="detalheTerceiros" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Pagar: R$ 0 | Abater: R$ 0</p>
-      </div>
+        <div class="kpi-value" id="kpiAnnualExtras">R$ 0,00</div>
+        <div class="kpi-sub" id="kpiAnnualExtrasSub">Acumulado fora do salário base</div>
+      </article>
     </section>
 
-    <!-- CAMADA 2: Raio-X por Categoria de Consumo (Integrado na Tela Principal) -->
-    <section class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+    <!-- Composição da Receita do Mês -->
+    <section class="panel">
+      <div class="panel-header">
         <div>
-          <h2 class="text-base font-bold">Raio-X por Categoria de Consumo</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Soma todos os seus gastos reais do mês (fatura CSV + contas fixas/avulsas) subdivididos por categoria.</p>
+          <h3>Composição de Entradas do Mês</h3>
+          <p class="panel-desc">Separação entre salário base garantido, variáveis do holerite (dia 26) e ganhos sazonais (13º, PLR, férias)</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <span id="chipFiltroCategoriaAtiva" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
-            Filtrando: <strong id="nomeFiltroCategoriaAtiva"></strong>
-            <button onclick="alternarFiltroCategoria(null)" class="ml-1 font-bold hover:text-rose-500">&times;</button>
-          </span>
-          <button onclick="abrirModalRegras()" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition">
-            Regras Automáticas CSV
-          </button>
-        </div>
+        <button id="btnQuickEditPayslip" class="btn btn-sm btn-accent">Lançar Fechamento Dia 26</button>
       </div>
-
-      <div id="gridRaioXCategorias" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+      <div class="income-breakdown-grid" id="incomeItemsContainer"></div>
     </section>
 
-    <!-- CAMADA 3A: Formulário de Novo Lançamento (incluindo Fixas com vencimento) + Gráficos -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <h2 class="text-lg font-bold mb-4">Novo Lançamento / Conta Fixa</h2>
-        <form id="formLancamento" class="space-y-3.5">
+    <!-- Raio-X + Lista Unificada -->
+    <section class="main-grid">
+      <div class="panel">
+        <div class="panel-header">
           <div>
-            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Tipo de Movimentação</label>
-            <select id="natureza" onchange="aoMudarNatureza()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="despesa">Saída / Conta Fixa / Gasto Meu</option>
-              <option value="receita">Entrada / Salário</option>
-              <option value="terceiro_no_meu_cartao">Terceiro usou meu cartão (Abate da fatura)</option>
-            </select>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div class="sm:col-span-7">
-              <label class="block text-xs font-medium mb-1">Descrição</label>
-              <input type="text" id="descricao" required placeholder="Ex: Conta de Luz, Internet, Salário..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            </div>
-            <div class="sm:col-span-5">
-              <label class="block text-xs font-medium mb-1">Valor Previsto (R$)</label>
-              <input type="number" id="valor" step="0.01" min="0.01" required placeholder="0,00" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-medium mb-1">Tipo de Conta (Bloco)</label>
-              <select id="tipoConta" onchange="aoMudarTipoConta()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="Casa & Apê">Casa &amp; Apartamento</option>
-                <option value="Cartões">Cartões de Crédito</option>
-                <option value="Empréstimos">Empréstimos</option>
-                <option value="Terceiros">Terceiros (Cartão de outra pessoa)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium mb-1">Categoria no Raio-X</label>
-              <select id="categoriaLancamento" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="Casa & Contas Fixas">Casa &amp; Contas Fixas</option>
-                <option value="Transporte & Mobilidade">Transporte &amp; Mobilidade</option>
-                <option value="Alimentação & Delivery">Alimentação &amp; Delivery</option>
-                <option value="Supermercado">Supermercado</option>
-                <option value="Assinaturas & Serviços">Assinaturas &amp; Serviços</option>
-                <option value="Farmácia & Saúde">Farmácia &amp; Saúde</option>
-                <option value="Compras Parceladas">Compras Parceladas</option>
-                <option value="Empréstimos & Crédito">Empréstimos &amp; Crédito</option>
-                <option value="Lazer & Outros">Lazer &amp; Outros</option>
-                <option value="Terceiros">Terceiros</option>
-                <option value="Outros Gastos">Outros Gastos</option>
-                <option value="Salário & Entradas">Salário &amp; Entradas</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-medium mb-1">Onde / Instituição</label>
-              <select id="origem" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="Débito / Pix">Débito / Pix</option>
-                <option value="Nubank">Nubank</option>
-                <option value="Santander">Santander</option>
-                <option value="Cartão do Pai">Cartão do Pai</option>
-                <option value="Outros">Outros</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium mb-1">Dia Vencimento (Opcional)</label>
-              <input type="number" id="diaVencimento" min="1" max="31" placeholder="Ex: 10" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            </div>
-          </div>
-
-          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 space-y-2.5">
-            <label class="block text-xs font-semibold uppercase text-slate-500 dark:text-slate-300">Repetição / Frequência</label>
-            <select id="recorrencia" onchange="aoMudarRecorrencia()" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
-              <option value="fixa">Fixa mensal (Repete todo mês como "A Pagar")</option>
-              <option value="unica">Única (Só neste mês)</option>
-              <option value="parcelada">Parcelada (Repetir por X meses)</option>
-            </select>
-
-            <div id="boxParcelas" class="hidden">
-              <label class="block text-xs font-medium mb-1">Quantidade total de meses / parcelas</label>
-              <input type="number" id="qtdParcelas" min="2" max="120" value="12" class="w-full px-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
-            </div>
-
-            <label class="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 pt-1 cursor-pointer">
-              <input type="checkbox" id="jaPagoNoMes" class="rounded text-indigo-600 focus:ring-indigo-500" />
-              <span>Marcar como já pago neste mês</span>
-            </label>
-          </div>
-
-          <button type="submit" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
-            Adicionar ao Painel
-          </button>
-        </form>
-      </div>
-
-      <div class="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Divisão por Tipo de Conta</h3>
-          <div class="relative flex-1 min-h-[240px] flex items-center justify-center">
-            <canvas id="graficoTipos"></canvas>
+            <h3>Raio-X do Orçamento</h3>
+            <p class="panel-desc">Peso das despesas sobre o seu piso garantido</p>
           </div>
         </div>
-
-        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Balanço Mensal</h3>
-          <div class="relative flex-1 min-h-[240px] flex items-center justify-center">
-            <canvas id="graficoBalanco"></canvas>
-          </div>
-        </div>
+        <div id="categoryBars" class="category-bars"></div>
       </div>
-    </section>
 
-    <!-- CAMADA 3B: Tabela Unificada do Mês (Contas Fixas, Parcelas e Fatura CSV) -->
-    <section class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-      <div class="p-5 border-b border-slate-200 dark:border-slate-700 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="panel">
+        <div class="panel-header">
           <div>
-            <h2 class="text-lg font-bold">Lançamentos &amp; Contas do Mês</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Clique em <strong>Pendente</strong> para dar baixa e confirmar o valor exato pago no mês (ex: luz/água).</p>
+            <h3>Contas Fixas &amp; Lançamentos do Mês</h3>
+            <p class="panel-desc">Clique no status para dar baixa mensal nas contas fixas ou variáveis</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="btnToggleExpandirCSV" onclick="alternarExpansaoCSV()" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 hover:bg-purple-200 transition">
-              Expandir fatura CSV
-            </button>
-            <select id="filtroBloco" onchange="renderizar()" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
-              <option value="Todos">Todos os Blocos</option>
-              <option value="Cartões">Cartões de Crédito</option>
-              <option value="Casa & Apê">Casa &amp; Apartamento</option>
-              <option value="Empréstimos">Empréstimos</option>
-              <option value="Terceiros">Terceiros</option>
-              <option value="Receita">Entradas / Salário</option>
+          <div class="filter-group">
+            <select id="filterType">
+              <option value="all">Todos os tipos</option>
+              <option value="fixed">Somente Fixas</option>
+              <option value="variable">Somente Variáveis / Cartão</option>
+              <option value="pending">Pendentes de Baixa</option>
             </select>
-            <button onclick="carregarExemploJaneiro()" class="px-3 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
-              Carregar exemplo inicial
-            </button>
           </div>
         </div>
 
-        <!-- Filtros Rápidos -->
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <button id="btnFiltro_todos" onclick="definirFiltroRapido('todos')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">
-            Ver Tudo
-          </button>
-          <button id="btnFiltro_pendentes" onclick="definirFiltroRapido('pendentes')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
-            Falta Pagar (Pendentes)
-          </button>
-          <button id="btnFiltro_fixas_parcelas" onclick="definirFiltroRapido('fixas_parcelas')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
-            Fixas &amp; Parcelas
-          </button>
-          <button id="btnFiltro_csv" onclick="definirFiltroRapido('csv')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
-            Itens Fatura CSV
-          </button>
-          <button id="btnFiltro_terceiros" onclick="definirFiltroRapido('terceiros')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700">
-            Terceiros
-          </button>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Descrição</th>
+                <th>Categoria</th>
+                <th>Tipo</th>
+                <th>Venc.</th>
+                <th class="right">Valor</th>
+                <th class="right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="expensesTableBody"></tbody>
+          </table>
         </div>
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="bg-slate-50 dark:bg-slate-700/50 text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
-              <th class="py-3 px-4">Status</th>
-              <th class="py-3 px-4">Descrição</th>
-              <th class="py-3 px-4">Categoria (Raio-X)</th>
-              <th class="py-3 px-4">Onde / Cartão</th>
-              <th class="py-3 px-4">Frequência / Venc.</th>
-              <th class="py-3 px-4 text-right">Valor</th>
-              <th class="py-3 px-4 text-center">Ações</th>
-            </tr>
-          </thead>
-          <tbody id="tabelaCorpo" class="divide-y divide-slate-200 dark:divide-slate-700 text-sm"></tbody>
-        </table>
       </div>
     </section>
   </main>
 
-  <!-- MODAL 1: IMPORTAR FATURA CSV -->
-  <div id="modalImportarCSV" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 space-y-4">
-      <div class="flex items-center justify-between">
+  <!-- MODAL: HOLERITE & GANHOS ADICIONAIS -->
+  <div id="modalPayslip" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
         <div>
-          <h3 class="text-lg font-bold">Importar Fatura CSV (Nubank / Bancos)</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Ignora "Pagamento recebido", abate estornos e alimenta o Raio-X e o Painel automaticamente.</p>
+          <h3>Holerite &amp; Ganhos do Mês (<span id="modalPayslipMonth"></span>)</h3>
+          <p class="modal-sub">Fechamento dia 26 • Mantenha o piso conservador blindado e lance extras ou sazonais separados</p>
         </div>
-        <button onclick="fecharModalCSV()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+        <button class="btn-close" data-close="modalPayslip">&times;</button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Cartão de Destino</label>
-          <select id="origemFaturaCSV" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
-            <option value="Nubank">Nubank</option>
-            <option value="Santander">Santander</option>
-            <option value="Outros">Outro Cartão</option>
-          </select>
+      <div class="modal-body">
+        <div class="helper-banner">
+          <div>
+            <strong>Dica de Fechamento (Dia 26):</strong> O holerite fecha no dia 26 para pagamento no 1º dia útil seguinte. Você pode clonar o mês anterior ou lançar apenas o adicional líquido de sobreaviso/horas extras.
+          </div>
+          <button type="button" id="btnCloneLastPayslip" class="btn btn-sm btn-secondary">Usar último holerite como base</button>
         </div>
-        <div>
-          <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Se já existir CSV neste mês</label>
-          <select id="modoImportacaoCSV" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
-            <option value="substituir">Substituir fatura do cartão</option>
-            <option value="somar">Somar aos itens existentes</option>
-          </select>
+
+        <form id="formPayslip">
+          <div class="form-section-title">1. Holerite Mensal (Recorrente + Variáveis da Folha)</div>
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label for="psBaseNet">Salário Líquido Base (Piso)</label>
+              <input type="number" step="0.01" id="psBaseNet" required />
+              <small>Padrão conservador: R$ 4.227,31</small>
+            </div>
+            <div class="form-group">
+              <label for="psVariableNet">Sobreaviso / Extras / Noturno (Líquido)</label>
+              <input type="number" step="0.01" id="psVariableNet" value="0" />
+              <small>Ex: 39h sobreaviso ≈ R$ 286,29 líq.</small>
+            </div>
+            <div class="form-group">
+              <label for="psOneOffDiscount">Descontos Pontuais Folha (-)</label>
+              <input type="number" step="0.01" id="psOneOffDiscount" value="0" />
+              <small>Ex: Contrib. assistencial (R$ 104,56)</small>
+            </div>
+          </div>
+
+          <div class="checkbox-row">
+            <input type="checkbox" id="psLocked" />
+            <label for="psLocked">Marcar holerite deste mês como <strong>Fechado (Dia 26 conferido)</strong></label>
+          </div>
+
+          <hr class="divider" />
+
+          <div class="form-section-title">2. Ganhos Adicionais / Sazonais (Fora da Média Mensal)</div>
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label for="ps13th">13º Salário (1ª ou 2ª Parcela)</label>
+              <input type="number" step="0.01" id="ps13th" value="0" />
+            </div>
+            <div class="form-group">
+              <label for="psPlr">PLR / PPR / Bônus</label>
+              <input type="number" step="0.01" id="psPlr" value="0" />
+            </div>
+            <div class="form-group">
+              <label for="psVacationOther">Férias (1/3 + Abono) / Outros</label>
+              <input type="number" step="0.01" id="psVacationOther" value="0" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="psNotes">Observações do Demonstrativo (opcional)</label>
+            <input type="text" id="psNotes" placeholder="Ex: 39h sobreaviso ref. 09/2026 ou 1ª parcela PLR Vivo" />
+          </div>
+
+          <div class="summary-strip">
+            <span>Total Líquido Calculado para este Mês:</span>
+            <strong id="psPreviewTotal">R$ 4.227,31</strong>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-close="modalPayslip">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Salvar Entradas do Mês</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURAR PISO CONSERVADOR GLOBAL -->
+  <div id="modalBaseConfig" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Configurar Salário Base Conservador</h3>
+        <button class="btn-close" data-close="modalBaseConfig">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-sub">Este valor será usado automaticamente em todos os meses futuros que ainda não tiveram o holerite fechado no dia 26.</p>
+        <form id="formBaseConfig">
+          <div class="form-group">
+            <label for="globalBaseNet">Piso Líquido Garantido (R$)</label>
+            <input type="number" step="0.01" id="globalBaseNet" required />
+            <small>Calculado a partir dos seus holerites Vivo sem horas extras/sobreaviso: <strong>R$ 4.227,31</strong></small>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-close="modalBaseConfig">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Atualizar Piso Global</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVA DESPESA / CONTA FIXA -->
+  <div id="modalExpense" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Adicionar Conta Fixa ou Despesa</h3>
+        <button class="btn-close" data-close="modalExpense">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="formExpense">
+          <div class="form-group">
+            <label for="expTitle">Descrição</label>
+            <input type="text" id="expTitle" placeholder="Ex: Condomínio, Parcela Apto, Internet, Mercado" required />
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="expAmount">Valor (R$)</label>
+              <input type="number" step="0.01" id="expAmount" required />
+            </div>
+            <div class="form-group">
+              <label for="expDueDay">Dia de Vencimento</label>
+              <input type="number" min="1" max="31" id="expDueDay" value="10" required />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="expCategory">Categoria</label>
+              <select id="expCategory">
+                <option value="Moradia">Moradia</option>
+                <option value="Alimentação">Alimentação</option>
+                <option value="Transporte">Transporte</option>
+                <option value="Cartão de Crédito">Cartão de Crédito</option>
+                <option value="Assinaturas &amp; Serviços">Assinaturas &amp; Serviços</option>
+                <option value="Saúde &amp; Treino">Saúde &amp; Treino</option>
+                <option value="Lazer &amp; Outros">Lazer &amp; Outros</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="expType">Recorrência</label>
+              <select id="expType">
+                <option value="fixed">Conta Fixa Mensal (replica nos próximos meses)</option>
+                <option value="variable">Lançamento Único / Variável deste mês</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-ghost" data-close="modalExpense">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Salvar Lançamento</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORTAR CSV -->
+  <div id="modalCsv" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Importar Fatura ou Extrato CSV</h3>
+        <button class="btn-close" data-close="modalCsv">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-sub">Selecione um arquivo CSV com colunas <code>descricao;valor</code> ou <code>data,descricao,valor</code> para importar no mês atual.</p>
+        <div class="form-group">
+          <input type="file" id="csvFileInput" accept=".csv,.txt" />
         </div>
-      </div>
-
-      <div class="p-4 rounded-xl border-2 border-dashed border-purple-300 dark:border-purple-700 bg-purple-50/40 dark:bg-purple-900/10 text-center space-y-2">
-        <p class="text-xs text-slate-600 dark:text-slate-300">Selecione o arquivo <strong>.csv</strong> exportado do app do banco:</p>
-        <label class="inline-block px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl cursor-pointer shadow-sm transition">
-          Escolher Arquivo .CSV
-          <input type="file" accept=".csv,.txt" onchange="processarArquivoCSV(event)" class="hidden" />
-        </label>
-      </div>
-
-      <div>
-        <label class="block text-xs font-medium mb-1">Ou cole aqui as linhas CSV da fatura</label>
-        <textarea id="textoCSVManual" rows="4" placeholder='date,title,amount&#10;2026-12-06,Uber - NuPay,"39,19"' class="w-full p-3 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700"></textarea>
-        <div class="flex justify-end gap-2 mt-2">
-          <button onclick="fecharModalCSV()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-700">Cancelar</button>
-          <button onclick="analisarTextoColado()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white">Importar Texto Colado</button>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="modalCsv">Fechar</button>
+          <button type="button" id="btnProcessCsv" class="btn btn-primary">Importar Lançamentos</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 2: CONFIRMAR PAGAMENTO / AJUSTAR VALOR REAL DO MÊS -->
-  <div id="modalConfirmarPagamento" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 space-y-4">
-      <div class="flex items-start justify-between">
-        <div>
-          <h3 id="tituloModalPagamento" class="text-lg font-bold">Confirmar Pagamento</h3>
-          <p id="subtituloModalPagamento" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
-        </div>
-        <button onclick="fecharModalPagamento()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
-      </div>
-
-      <div>
-        <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Valor Real Pago neste Mês (R$)</label>
-        <input type="number" id="inputValorRealPagamento" step="0.01" min="0.01" class="w-full px-3 py-2.5 text-base font-bold rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <p class="text-[11px] text-slate-400 mt-1">Se a conta de luz/água veio diferente este mês, ajuste aqui — o valor base dos próximos meses permanece intacto.</p>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-        <button id="btnMarcarPendenteModal" onclick="reabrirComoPendenteMes()" class="hidden px-3 py-2 text-xs font-semibold rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-          Voltar para Pendente
-        </button>
-        <div class="flex gap-2 ml-auto">
-          <button onclick="fecharModalPagamento()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-700">Cancelar</button>
-          <button onclick="confirmarPagamentoMes()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
-            Confirmar Pago
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 3: GERENCIAR REGRAS AUTOMÁTICAS CSV -->
-  <div id="modalRegrasCSV" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 class="text-lg font-bold">Regras de Categorização Automática</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Palavras-chave usadas para agrupar automaticamente compras da fatura CSV.</p>
-        </div>
-        <button onclick="fecharModalRegras()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
-      </div>
-
-      <div class="flex flex-wrap gap-2">
-        <input type="text" id="novaPalavra" placeholder="Palavra (ex: uber)" class="flex-1 px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
-        <input type="text" id="novaCategoriaRegra" placeholder="Categoria (ex: Transporte & Mobilidade)" class="flex-1 px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
-        <button onclick="adicionarRegraCSV()" class="px-3.5 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-xl">Adicionar</button>
-      </div>
-
-      <div id="listaRegrasCSV" class="flex flex-wrap gap-2 max-h-60 overflow-y-auto p-1"></div>
-
-      <div class="flex justify-end">
-        <button onclick="fecharModalRegras()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-700">Concluir</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Scripts Modulares -->
-  <script src="js/storage.js"></script>
-  <script src="js/version.js"></script>
-  <script src="js/csv-analyzer.js"></script>
-  <script src="js/app.js"></script>
+  <script type="module" src="src/js/main.js"></script>
 </body>
 </html>

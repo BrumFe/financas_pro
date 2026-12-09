@@ -1,7 +1,9 @@
+# OS & Editor
 .DS_Store
 Thumbs.db
-node_modules/
-android/
-ios/
 .vscode/
 .idea/
+
+# Logs & Backups
+*.log
+*.bak
