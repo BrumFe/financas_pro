@@ -37,14 +37,18 @@ const StorageService = {
 
   obterRegrasCSV() {
     const padrao = [
-      { palavra: 'uber', categoria: 'Transporte (Uber/99)' },
-      { palavra: '99', categoria: 'Transporte (Uber/99)' },
-      { palavra: 'ifood', categoria: 'Delivery / iFood' },
-      { palavra: 'mercado', categoria: 'Supermercado' },
-      { palavra: 'supermercado', categoria: 'Supermercado' },
+      { palavra: 'uber', categoria: 'Transporte & Mobilidade' },
+      { palavra: '99', categoria: 'Transporte & Mobilidade' },
+      { palavra: 'whoosh', categoria: 'Transporte & Mobilidade' },
+      { palavra: 'patinetes', categoria: 'Transporte & Mobilidade' },
+      { palavra: 'ifood', categoria: 'Alimentação & Delivery' },
+      { palavra: 'fresgo', categoria: 'Alimentação & Delivery' },
+      { palavra: 'mercado', categoria: 'Alimentação & Delivery' },
+      { palavra: 'drogaria', categoria: 'Farmácia & Saúde' },
+      { palavra: 'farmacia', categoria: 'Farmácia & Saúde' },
+      { palavra: 'parcela', categoria: 'Compras Parceladas' },
       { palavra: 'netflix', categoria: 'Assinaturas' },
-      { palavra: 'spotify', categoria: 'Assinaturas' },
-      { palavra: 'amazon', categoria: 'Compras Online' }
+      { palavra: 'spotify', categoria: 'Assinaturas' }
     ];
     try {
       const raw = localStorage.getItem(this.KEYS.REGRAS_CSV);

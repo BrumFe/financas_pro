@@ -12,15 +12,14 @@ financas-pro/
 │   └── styles.css      # Ajustes visuais, scrollbar e responsividade mobile
 ├── js/
 │   ├── storage.js      # Camada de persistência (localStorage) e backup JSON
-│   ├── csv-analyzer.js # Parser de faturas CSV e motor de regras por palavras-chave
+│   ├── csv-analyzer.js # Parser RFC-4180 de faturas CSV (Nubank) + auto-sync com o painel
 │   └── app.js          # Regras de negócio, recorrências, cálculos líquidos e gráficos
+├── CHANGELOG.md        # Histórico de versões (SemVer)
 ├── .gitignore
 └── README.md
 ```
 
 ## Arquitetura de Dados (Contexto para Desenvolvimento Futuro / IAs)
-
-Se você continuar evoluindo este projeto com qualquer IA, informe este contrato de dados:
 
 1. **Chaves no `localStorage` (`js/storage.js`):**
    - `financas_pro_lancamentos_v4`: Array de objetos de lançamento.
@@ -31,22 +30,18 @@ Se você continuar evoluindo este projeto com qualquer IA, informe este contrato
    {
      "id": 1735689600000,
      "natureza": "despesa | receita | terceiro_no_meu_cartao",
-     "descricao": "Seguro (Cartão do Pai)",
-     "valor": 134.00,
+     "descricao": "Fatura Nubank (Importada CSV)",
+     "valor": 1035.55,
      "tipoConta": "Cartões | Empréstimos | Casa & Apê | Terceiros | Receita",
      "origem": "Nubank | Santander | Cartão do Pai | Débito / Pix | Outros",
      "mesInicio": "2027-01",
      "recorrencia": "unica | parcelada | fixa",
-     "qtdParcelas": 10,
-     "mesFim": "2027-10"
+     "qtdParcelas": null,
+     "mesFim": "2027-01",
+     "importadoCSV": true
    }
    ```
-3. **Regra de Cálculo Líquido:**
-   - Lançamentos com `natureza === "terceiro_no_meu_cartao"` são subtraídos do bloco **Cartões** e do **Custo Real do Mês**, evitando distorção na sobra mensal.
-   - A projeção de parcelas é calculada dinamicamente comparando o índice numérico do mês selecionado (`ano * 12 + (mes - 1)`) entre `mesInicio` e `mesFim`.
-
-## Como Gerar APK Android no Futuro
-
-Como os arquivos já estão separados sem dependências de build complexo:
-- **Via PWABuilder:** Ative o GitHub Pages no repositório, copie o link gerado e cole em `pwabuilder.com` para baixar o `.apk`.
-- **Via Capacitor (Offline):** Copie os arquivos para a pasta `www/` de um projeto Capacitor e execute `npx cap add android` + `npx cap sync`.
+3. **Parser CSV do Nubank (`js/csv-analyzer.js`):**
+   - Lê colunas `date,title,amount` respeitando valores monetários entre aspas (`"39,19"`, `"- 18,88"`, `"- 1.715,54"`).
+   - Ignora automaticamente `Pagamento recebido` da fatura anterior.
+   - Abate valores negativos de estornos/cancelamentos para calcular o custo líquido real por categoria e contabiliza automaticamente no mês ativo do **Painel Mensal**.

@@ -25,8 +25,11 @@
           R$
         </div>
         <div>
-          <h1 class="text-xl font-bold tracking-tight">FinançasPro</h1>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Visão Consolidada &bull; Recorrências &bull; Terceiros</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-bold tracking-tight">FinançasPro</h1>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">v0.2.0</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Visão Consolidada &bull; Recorrências &bull; Fatura CSV</p>
         </div>
       </div>
 
@@ -223,7 +226,7 @@
       <div class="p-5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 class="text-lg font-bold">Lançamentos Ativos no Mês</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Contas parceladas ou fixas projetam-se automaticamente até o limite definido.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Contas parceladas, fixas ou importadas via CSV aparecem consolidadas abaixo.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <select id="filtroBloco" onchange="renderizar()" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
@@ -264,19 +267,46 @@
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 class="text-lg font-bold">Analisador de Fatura CSV (Nubank / Bancos)</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Importe o arquivo CSV exportado do aplicativo para descobrir quanto gastou com Uber, iFood, Mercado, etc., sem sujar seu painel mensal.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Ao importar o CSV, o sistema ignora "Pagamento recebido", abate estornos e contabiliza o valor líquido da fatura automaticamente no Painel Mensal.</p>
         </div>
-        <label class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl cursor-pointer shadow-sm transition">
-          Selecionar Arquivo .CSV
-          <input type="file" accept=".csv,.txt" onchange="processarArquivoCSV(event)" class="hidden" />
-        </label>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <label class="block text-[10px] font-semibold uppercase text-slate-400">Cartão de destino</label>
+            <select id="origemFaturaCSV" class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 font-medium">
+              <option value="Nubank">Nubank</option>
+              <option value="Santander">Santander</option>
+              <option value="Outros">Outro Cartão</option>
+            </select>
+          </div>
+          <label class="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl cursor-pointer shadow-sm transition">
+            Importar Arquivo .CSV
+            <input type="file" accept=".csv,.txt" onchange="processarArquivoCSV(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Banner de Sincronização Automática -->
+      <div id="bannerSincronizacaoCSV" class="hidden p-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs text-emerald-800 dark:text-emerald-200">
+          <strong class="block text-sm">Contabilizado automaticamente no Painel Mensal!</strong>
+          <span id="textoBannerCSV">Fatura atualizada no mês selecionado.</span>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="mudarAba('painel')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition">
+            Ver no Painel Mensal
+          </button>
+          <button onclick="desfazerContabilizacaoCSV()" class="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-xs font-semibold rounded-lg">
+            Remover do Painel
+          </button>
+        </div>
       </div>
 
       <!-- Regras de Palavras-Chave -->
       <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-bold uppercase text-slate-500 dark:text-slate-300">Regras de Agrupamento Automático</span>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <input type="text" id="novaPalavra" placeholder="Palavra (ex: uber)" class="px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
             <input type="text" id="novaCategoriaRegra" placeholder="Grupo (ex: Transporte)" class="px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
             <button onclick="adicionarRegraCSV()" class="px-3 py-1 bg-indigo-600 text-white text-xs font-semibold rounded-lg">Add Regra</button>
@@ -287,10 +317,10 @@
 
       <!-- Área de texto alternativa -->
       <div>
-        <label class="block text-xs font-medium mb-1">Ou cole aqui as linhas da fatura (formato: data, título, valor)</label>
-        <textarea id="textoCSVManual" rows="4" placeholder="2027-01-10,Uber *Trip,24.90&#10;2027-01-12,Ifood *Restaurante,58.00" class="w-full p-3 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700"></textarea>
+        <label class="block text-xs font-medium mb-1">Ou cole aqui o conteúdo CSV da fatura</label>
+        <textarea id="textoCSVManual" rows="4" placeholder='date,title,amount&#10;2026-12-06,Uber - NuPay,"39,19"' class="w-full p-3 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700"></textarea>
         <button onclick="analisarTextoColado()" class="mt-2 px-4 py-1.5 bg-slate-800 dark:bg-slate-600 text-white text-xs font-semibold rounded-lg">
-          Analisar Texto Colado
+          Analisar e Contabilizar Texto
         </button>
       </div>
     </div>
@@ -298,18 +328,22 @@
     <!-- Resultado do Raio-X -->
     <div id="resultadoRaioX" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div class="lg:col-span-5 bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
-        <div class="flex justify-between items-center">
-          <h3 class="text-base font-bold">Total Agrupado da Fatura</h3>
-          <span id="totalFaturaCSV" class="text-lg font-bold text-purple-600 dark:text-purple-400">R$ 0,00</span>
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <h3 class="text-base font-bold">Total Líquido da Fatura</h3>
+            <p id="infoEstornosPagamentos" class="text-[11px] text-slate-400 mt-0.5"></p>
+          </div>
+          <span id="totalFaturaCSV" class="text-xl font-bold text-purple-600 dark:text-purple-400">R$ 0,00</span>
         </div>
         <div id="resumoCategoriasCSV" class="space-y-2.5"></div>
       </div>
 
       <div class="lg:col-span-7 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-slate-200 dark:border-slate-700">
-          <h3 class="text-base font-bold">Itens Lidos da Fatura</h3>
+        <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+          <h3 class="text-base font-bold">Lançamentos da Fatura</h3>
+          <span id="contadorItensCSV" class="text-xs text-slate-400">0 itens</span>
         </div>
-        <div class="overflow-x-auto max-h-[420px]">
+        <div class="overflow-x-auto max-h-[460px]">
           <table class="w-full text-left border-collapse text-xs">
             <thead class="bg-slate-50 dark:bg-slate-700/50 sticky top-0">
               <tr>
