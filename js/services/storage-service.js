@@ -1,5 +1,5 @@
 /**
- * Camada de Persistência Local (localStorage), Migração de Dados, Holerites e Backup JSON
+ * Camada de Persistência Local (localStorage com gravação segura), Migração, Holerites e Backup JSON
  */
 const StorageService = {
   KEYS: {
@@ -9,7 +9,8 @@ const StorageService = {
     TEMA: 'financas_pro_tema_v4',
     PISO_CONSERVADOR: 'financas_pro_piso_conservador_v4',
     HOLERITES_MENSAIS: 'financas_pro_holerites_mensais_v4',
-    GANHOS_SAZONAIS: 'financas_pro_ganhos_sazonais_v4'
+    GANHOS_SAZONAIS: 'financas_pro_ganhos_sazonais_v4',
+    ULTIMO_BACKUP: 'financas_pro_ultimo_backup_v4'
   },
 
   PISO_CONSERVADOR_PADRAO: 4227.31,
@@ -45,6 +46,17 @@ const StorageService = {
     { palavra: 'spotify', categoria: 'Assinaturas & Serviços' }
   ],
 
+  _gravarSeguro(chave, valorString) {
+    try {
+      localStorage.setItem(chave, valorString);
+      return true;
+    } catch (e) {
+      console.error(`Falha ao gravar em ${chave}:`, e);
+      alert('Atenção: não foi possível salvar os dados no navegador (armazenamento cheio ou bloqueado). Exporte um Backup JSON imediatamente.');
+      return false;
+    }
+  },
+
   obterLancamentos() {
     try {
       const raw = localStorage.getItem(this.KEYS.LANCAMENTOS);
@@ -64,13 +76,16 @@ const StorageService = {
         if (item.natureza === 'receita') categoria = 'Salário & Entradas';
         else if (item.tipoConta === 'Casa & Apê') categoria = 'Casa & Contas Fixas';
         else if (item.tipoConta === 'Empréstimos') categoria = 'Empréstimos & Crédito';
-        else if (item.tipoConta === 'Terceiros' || item.natureza === 'terceiro_no_meu_cartao') categoria = 'Terceiros';
+        else if (item.tipoConta === 'Terceiros' || item.natureza === 'terceiro_no_meu_cartao' || item.terceiroNoCartao) categoria = 'Terceiros';
         else categoria = 'Outros Gastos';
       }
+      const isTerceiroCartao = item.natureza === 'terceiro_no_meu_cartao' || Boolean(item.terceiroNoCartao);
       return {
         ...item,
         valor: Number(item.valor) || 0,
         categoria,
+        categoriaManual: Boolean(item.categoriaManual),
+        terceiroNoCartao: isTerceiroCartao,
         diaVencimento: item.diaVencimento || null,
         pagamentosPorMes: item.pagamentosPorMes && typeof item.pagamentosPorMes === 'object' ? item.pagamentosPorMes : {}
       };
@@ -78,17 +93,20 @@ const StorageService = {
   },
 
   salvarLancamentos(lista) {
-    localStorage.setItem(this.KEYS.LANCAMENTOS, JSON.stringify(lista));
+    this._gravarSeguro(this.KEYS.LANCAMENTOS, JSON.stringify(lista));
   },
 
   obterMesInicial() {
-    // Abertura inteligente: a partir do dia 26, sempre posiciona no mês seguinte para fechamento do holerite
+    const salvo = localStorage.getItem(this.KEYS.ULTIMO_MES);
+    if (salvo && /^\d{4}-\d{2}$/.test(salvo)) {
+      return salvo;
+    }
     return Utils.obterCompetenciaInicialInteligente(new Date());
   },
 
   salvarUltimoMes(mes) {
-    if (mes) {
-      localStorage.setItem(this.KEYS.ULTIMO_MES, mes);
+    if (mes && /^\d{4}-\d{2}$/.test(mes)) {
+      this._gravarSeguro(this.KEYS.ULTIMO_MES, mes);
     }
   },
 
@@ -101,7 +119,7 @@ const StorageService = {
   salvarPisoConservador(valor) {
     const num = parseFloat(valor);
     if (!isNaN(num) && num > 0) {
-      localStorage.setItem(this.KEYS.PISO_CONSERVADOR, String(Utils.arredondarMoeda(num)));
+      this._gravarSeguro(this.KEYS.PISO_CONSERVADOR, String(Utils.arredondarMoeda(num)));
     }
   },
 
@@ -116,7 +134,7 @@ const StorageService = {
   },
 
   salvarHoleritesMensais(mapa) {
-    localStorage.setItem(this.KEYS.HOLERITES_MENSAIS, JSON.stringify(mapa || {}));
+    this._gravarSeguro(this.KEYS.HOLERITES_MENSAIS, JSON.stringify(mapa || {}));
   },
 
   obterGanhosSazonais() {
@@ -130,7 +148,7 @@ const StorageService = {
   },
 
   salvarGanhosSazonais(mapa) {
-    localStorage.setItem(this.KEYS.GANHOS_SAZONAIS, JSON.stringify(mapa || {}));
+    this._gravarSeguro(this.KEYS.GANHOS_SAZONAIS, JSON.stringify(mapa || {}));
   },
 
   obterRegrasCSV() {
@@ -145,7 +163,7 @@ const StorageService = {
   },
 
   salvarRegrasCSV(regras) {
-    localStorage.setItem(this.KEYS.REGRAS_CSV, JSON.stringify(regras));
+    this._gravarSeguro(this.KEYS.REGRAS_CSV, JSON.stringify(regras));
   },
 
   obterTema() {
@@ -153,11 +171,24 @@ const StorageService = {
   },
 
   salvarTema(tema) {
-    localStorage.setItem(this.KEYS.TEMA, tema);
+    this._gravarSeguro(this.KEYS.TEMA, tema);
+  },
+
+  registrarBackupRealizado() {
+    this._gravarSeguro(this.KEYS.ULTIMO_BACKUP, new Date().toISOString());
+  },
+
+  precisaAlertaBackup() {
+    const ultimo = localStorage.getItem(this.KEYS.ULTIMO_BACKUP);
+    const lancamentos = this.obterLancamentos();
+    if (lancamentos.length === 0) return false;
+    if (!ultimo) return true;
+    const dias = (Date.now() - new Date(ultimo).getTime()) / (1000 * 60 * 60 * 24);
+    return dias >= 30;
   },
 
   obterDadosExemplo() {
-    const mesBase = this.obterMesInicial();
+    const mesBase = Utils.obterCompetenciaInicialInteligente(new Date());
     const anoBase = mesBase.slice(0, 4);
     const mesFimParcela = Utils.somarMeses(mesBase, 9);
 
@@ -169,6 +200,7 @@ const StorageService = {
         valor: 1384.01,
         tipoConta: 'Casa & Apê',
         categoria: 'Casa & Contas Fixas',
+        categoriaManual: false,
         origem: 'Débito / Pix',
         mesInicio: mesBase,
         recorrencia: 'fixa',
@@ -184,6 +216,7 @@ const StorageService = {
         valor: 185.00,
         tipoConta: 'Casa & Apê',
         categoria: 'Casa & Contas Fixas',
+        categoriaManual: false,
         origem: 'Débito / Pix',
         mesInicio: mesBase,
         recorrencia: 'fixa',
@@ -199,6 +232,7 @@ const StorageService = {
         valor: 195.00,
         tipoConta: 'Casa & Apê',
         categoria: 'Casa & Contas Fixas',
+        categoriaManual: false,
         origem: 'Débito / Pix',
         mesInicio: mesBase,
         recorrencia: 'fixa',
@@ -214,6 +248,7 @@ const StorageService = {
         valor: 134.00,
         tipoConta: 'Terceiros',
         categoria: 'Terceiros',
+        categoriaManual: false,
         origem: 'Cartão do Pai',
         mesInicio: mesBase,
         recorrencia: 'parcelada',

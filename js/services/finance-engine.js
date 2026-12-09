@@ -1,5 +1,5 @@
 /**
- * Motor Financeiro: Recorrências, Holerite & Piso Conservador, Blindagem Raio-X e Consolidação
+ * Motor Financeiro Puro: Recorrências, Holerite & Piso Conservador, Blindagem Raio-X e Consolidação
  */
 const FinanceEngine = {
   obterStatusNoMes(item, mesAlvo) {
@@ -11,8 +11,11 @@ const FinanceEngine = {
     return { pago, valorEfetivo };
   },
 
-  obterReceitaHoleriteDoMes(mesAlvo) {
-    const holerite = AppState.holeritesMensais[mesAlvo];
+  obterReceitaHoleriteDoMes(mesAlvo, contexto = AppState) {
+    const holerites = contexto.holeritesMensais || {};
+    const piso = Utils.arredondarMoeda(contexto.pisoConservador);
+    const holerite = holerites[mesAlvo];
+
     if (holerite && typeof holerite.liquidoTotal === 'number') {
       return {
         possuiHoleriteFechado: true,
@@ -22,28 +25,30 @@ const FinanceEngine = {
     }
     return {
       possuiHoleriteFechado: false,
-      valorHolerite: Utils.arredondarMoeda(AppState.pisoConservador),
+      valorHolerite: piso,
       detalhes: null
     };
   },
 
-  obterUltimoHoleriteAnterior(mesAlvo) {
+  obterUltimoHoleriteAnterior(mesAlvo, contexto = AppState) {
+    const holerites = contexto.holeritesMensais || {};
     const idxAlvo = Utils.mesParaIndice(mesAlvo);
-    const mesesOrdenados = Object.keys(AppState.holeritesMensais)
+    const mesesOrdenados = Object.keys(holerites)
       .filter(m => Utils.mesParaIndice(m) < idxAlvo)
       .sort((a, b) => Utils.mesParaIndice(b) - Utils.mesParaIndice(a));
 
     if (mesesOrdenados.length > 0) {
       return {
         mesOrigem: mesesOrdenados[0],
-        dados: AppState.holeritesMensais[mesesOrdenados[0]]
+        dados: holerites[mesesOrdenados[0]]
       };
     }
     return null;
   },
 
-  obterResumoSazonalAnual(anoAlvo) {
-    const reg = AppState.ganhosSazonais[anoAlvo] || {};
+  obterResumoSazonalAnual(anoAlvo, contexto = AppState) {
+    const sazonais = contexto.ganhosSazonais || {};
+    const reg = sazonais[anoAlvo] || {};
     const decimoTerceiro = Utils.arredondarMoeda(reg.decimoTerceiro || 0);
     const plrBonus = Utils.arredondarMoeda(reg.plrBonus || 0);
     const feriasOutros = Utils.arredondarMoeda(reg.feriasOutros || 0);
@@ -78,20 +83,21 @@ const FinanceEngine = {
         };
       })
       .sort((a, b) => {
-        const diaA = a.diaVencimento || (a.dataCompra ? parseInt(a.dataCompra.slice(-2), 10) : 99);
-        const diaB = b.diaVencimento || (b.dataCompra ? parseInt(b.dataCompra.slice(-2), 10) : 99);
+        const diaA = a.diaVencimento || Utils.extrairDiaData(a.dataCompra);
+        const diaB = b.diaVencimento || Utils.extrairDiaData(b.dataCompra);
         if (diaA !== diaB) return diaA - diaB;
         return a.id - b.id;
       });
   },
 
-  calcularResumoMensal(ativos, mesAlvo = AppState.mesSelecionado) {
-    const infoHolerite = this.obterReceitaHoleriteDoMes(mesAlvo);
-    const pisoGarantido = Utils.arredondarMoeda(AppState.pisoConservador);
+  calcularResumoMensal(ativos, mesAlvo = AppState.mesSelecionado, contexto = AppState) {
+    const infoHolerite = this.obterReceitaHoleriteDoMes(mesAlvo, contexto);
+    const pisoGarantido = Utils.arredondarMoeda(contexto.pisoConservador);
 
     let receitasAvulsas = 0;
     let totalCartoesBruto = 0;
     let abatimentoTerceirosCartao = 0;
+    let faltaReceberTerceiros = 0;
     let totalEmprestimos = 0;
     let totalCasa = 0;
     let terceirosAPagar = 0;
@@ -115,20 +121,23 @@ const FinanceEngine = {
         return;
       }
 
+      // Isola compras de terceiros no cartão antes de contabilizar o que sai do seu bolso
+      if (item.natureza === 'terceiro_no_meu_cartao' || item.terceiroNoCartao) {
+        totalCartoesBruto += val;
+        abatimentoTerceirosCartao += val;
+        if (!item.pagoNoMes && val > 0) {
+          faltaReceberTerceiros += val;
+        }
+        qtdTerceiros++;
+        return;
+      }
+
+      // Contabiliza apenas o que realmente sai do seu orçamento mensal
       if (item.pagoNoMes) {
         totalJaPago += Math.max(0, val);
       } else {
         totalFaltaPagar += Math.max(0, val);
         if (val > 0) qtdPendentes++;
-      }
-
-      if (item.natureza === 'terceiro_no_meu_cartao' || item.terceiroNoCartao) {
-        if (item.terceiroNoCartao) {
-          totalCartoesBruto += val;
-        }
-        abatimentoTerceirosCartao += val;
-        qtdTerceiros++;
-        return;
       }
 
       if (item.tipoConta === 'Cartões') {
@@ -176,6 +185,7 @@ const FinanceEngine = {
       pisoGarantido,
       totalCartoesBruto: Utils.arredondarMoeda(totalCartoesBruto),
       abatimentoTerceirosCartao: Utils.arredondarMoeda(abatimentoTerceirosCartao),
+      faltaReceberTerceiros: Utils.arredondarMoeda(faltaReceberTerceiros),
       totalCartoesLiquido,
       totalEmprestimos: Utils.arredondarMoeda(totalEmprestimos),
       totalCasa: Utils.arredondarMoeda(totalCasa),
@@ -197,8 +207,17 @@ const FinanceEngine = {
     };
   },
 
-  filtrarItens(ativos, { filtroBloco, filtroCategoria, filtroRapido }) {
+  filtrarItens(ativos, { filtroBloco, filtroCategoria, filtroRapido, termoBusca }) {
+    const buscaLower = String(termoBusca || '').trim().toLowerCase();
+
     return ativos.filter(item => {
+      if (buscaLower) {
+        const descMatch = String(item.descricao || '').toLowerCase().includes(buscaLower);
+        const origMatch = String(item.origem || '').toLowerCase().includes(buscaLower);
+        const catMatch = String(item.categoria || '').toLowerCase().includes(buscaLower);
+        if (!descMatch && !origMatch && !catMatch) return false;
+      }
+
       if (filtroBloco && filtroBloco !== 'Todos') {
         if (filtroBloco === 'Terceiros') {
           if (!(item.tipoConta === 'Terceiros' || item.natureza === 'terceiro_no_meu_cartao' || item.terceiroNoCartao)) {

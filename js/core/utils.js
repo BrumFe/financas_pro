@@ -1,5 +1,5 @@
 /**
- * Utilitários puros de formatação, manipulação de competência (YYYY-MM) e sanitização HTML
+ * Utilitários puros de formatação, manipulação de competência (YYYY-MM), datas e sanitização HTML
  */
 const Utils = {
   formatarMoeda(valor) {
@@ -32,6 +32,18 @@ const Utils = {
     return dia >= 26 ? this.somarMeses(ymAtual, 1) : ymAtual;
   },
 
+  extrairDiaData(dataStr) {
+    if (!dataStr || typeof dataStr !== 'string') return 99;
+    const limpo = dataStr.trim();
+    // Formato ISO: YYYY-MM-DD
+    const matchISO = limpo.match(/^\d{4}-\d{2}-(\d{2})/);
+    if (matchISO) return parseInt(matchISO[1], 10);
+    // Formato BR: DD/MM/YYYY ou DD-MM-YYYY
+    const matchBR = limpo.match(/^(\d{2})[\/-]\d{2}[\/-]\d{4}/);
+    if (matchBR) return parseInt(matchBR[1], 10);
+    return 99;
+  },
+
   escapeHTML(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -39,6 +51,10 @@ const Utils = {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  },
+
+  escaparRegex(str) {
+    return String(str ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   },
 
   arredondarMoeda(valor) {

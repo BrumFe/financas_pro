@@ -3,6 +3,16 @@
  */
 const RenderUI = {
   atualizarTudo() {
+    const inputMes = document.getElementById('filtroMes');
+    if (inputMes && inputMes.value !== AppState.mesSelecionado) {
+      inputMes.value = AppState.mesSelecionado;
+    }
+
+    const bannerBackup = document.getElementById('bannerAlertaBackup');
+    if (bannerBackup) {
+      bannerBackup.classList.toggle('hidden', !StorageService.precisaAlertaBackup());
+    }
+
     const ativos = FinanceEngine.obterItensDoMes(AppState.lancamentos, AppState.mesSelecionado);
     const resumo = FinanceEngine.calcularResumoMensal(ativos, AppState.mesSelecionado);
     const anoAtual = AppState.mesSelecionado.slice(0, 4);
@@ -52,7 +62,6 @@ const RenderUI = {
       resumo.sobraReal >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
     }`;
 
-    // Barra de progresso reflete o comprometimento sobre o Piso Conservador garantido
     const pctPiso = resumo.percentualComprometidoPiso;
     const pctBarra = Math.min(100, Math.max(0, pctPiso));
     document.getElementById('percentualGasto').textContent = `${pctPiso}% do piso`;
@@ -63,10 +72,12 @@ const RenderUI = {
     }`;
 
     document.getElementById('cardFaltaPagar').textContent = Utils.formatarMoeda(resumo.totalFaltaPagar);
+    const infoTerceirosPendente = resumo.faltaReceberTerceiros > 0
+      ? ` • A receber terc.: ${Utils.formatarMoeda(resumo.faltaReceberTerceiros)}`
+      : '';
     document.getElementById('subtextoFaltaPagar').textContent =
-      `${resumo.qtdPendentes} pendente(s) • Pago: ${Utils.formatarMoeda(resumo.totalJaPago)}`;
+      `${resumo.qtdPendentes} pendente(s) • Pago: ${Utils.formatarMoeda(resumo.totalJaPago)}${infoTerceirosPendente}`;
 
-    // Card Anual Próprio para Ganhos Sazonais (13º, PLR, Férias)
     document.getElementById('tituloCardSazonalAnual').textContent = `Ganhos Sazonais (${resumoSazonal.ano})`;
     document.getElementById('cardSazonalAnualTotal').textContent = Utils.formatarMoeda(resumoSazonal.totalAnual);
     document.getElementById('detalheSazonalAnual').textContent =
@@ -97,7 +108,6 @@ const RenderUI = {
     const container = document.getElementById('gridRaioXCategorias');
     const chipFiltro = document.getElementById('chipFiltroCategoriaAtiva');
 
-    // Blindagem no Raio-X: indicador sobre o Piso Conservador garantido
     const elBlindagem = document.getElementById('bannerBlindagemPiso');
     if (elBlindagem) {
       const cabeNoPiso = sobraSobrePiso >= 0;
@@ -140,24 +150,33 @@ const RenderUI = {
     }
 
     container.innerHTML = categoriasOrdenadas.map(([cat, info]) => {
-      const pctGasto = custoRealMes > 0 ? Math.max(0, Math.round((info.total / custoRealMes) * 100)) : 0;
-      const pctPiso = pisoGarantido > 0 ? Math.max(0, Math.round((info.total / pisoGarantido) * 100)) : 0;
+      const isCreditoLiquido = info.total < 0;
+      const pctGasto = (!isCreditoLiquido && custoRealMes > 0)
+        ? Math.max(0, Math.round((info.total / custoRealMes) * 100))
+        : 0;
+      const pctPiso = (!isCreditoLiquido && pisoGarantido > 0)
+        ? Math.max(0, Math.round((info.total / pisoGarantido) * 100))
+        : 0;
       const isSelected = AppState.filtroCategoriaAtiva === cat;
       const borderClass = isSelected
         ? 'border-indigo-600 ring-2 ring-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-900/20'
         : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-700/30 hover:border-indigo-400';
 
+      const badgeDireito = isCreditoLiquido
+        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 shrink-0">Estorno</span>`
+        : `<span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 shrink-0" title="Peso sobre o piso garantido">${pctPiso}% piso</span>`;
+
       return `
         <button type="button" data-action="filtrar-categoria" data-categoria="${Utils.escapeHTML(cat)}" class="text-left p-3.5 rounded-xl border ${borderClass} transition">
           <div class="flex justify-between items-start gap-2">
             <span class="text-xs font-bold text-slate-700 dark:text-slate-200 line-clamp-1">${Utils.escapeHTML(cat)}</span>
-            <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 shrink-0" title="Peso sobre o piso garantido">${pctPiso}% piso</span>
+            ${badgeDireito}
           </div>
-          <p class="text-base font-bold mt-1 text-slate-900 dark:text-white">${Utils.formatarMoeda(info.total)}</p>
+          <p class="text-base font-bold mt-1 ${isCreditoLiquido ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">${Utils.formatarMoeda(info.total)}</p>
           <div class="w-full bg-slate-200 dark:bg-slate-600 h-1.5 rounded-full overflow-hidden mt-2">
-            <div class="bg-indigo-600 h-1.5 rounded-full" style="width: ${Math.min(100, pctPiso)}%"></div>
+            <div class="${isCreditoLiquido ? 'bg-emerald-500' : 'bg-indigo-600'} h-1.5 rounded-full" style="width: ${isCreditoLiquido ? 100 : Math.min(100, pctPiso)}%"></div>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1.5">${info.qtd} item(ns) • ${pctGasto}% dos gastos</p>
+          <p class="text-[11px] text-slate-400 mt-1.5">${info.qtd} item(ns) • ${isCreditoLiquido ? 'Saldo credor no mês' : `${pctGasto}% dos gastos`}</p>
         </button>
       `;
     }).join('');
@@ -183,7 +202,8 @@ const RenderUI = {
     const filtrados = FinanceEngine.filtrarItens(ativos, {
       filtroBloco: AppState.filtroBlocoAtivo,
       filtroCategoria: AppState.filtroCategoriaAtiva,
-      filtroRapido: AppState.filtroRapidoAtivo
+      filtroRapido: AppState.filtroRapidoAtivo,
+      termoBusca: AppState.termoBusca
     });
 
     const itensCSVFiltrados = filtrados.filter(i => i.importadoCSV);
@@ -212,7 +232,8 @@ const RenderUI = {
     if (itensCSVFiltrados.length > 0) {
       const deveExpandir = AppState.expandirItensCSVTabela
         || AppState.filtroRapidoAtivo === 'csv'
-        || Boolean(AppState.filtroCategoriaAtiva);
+        || Boolean(AppState.filtroCategoriaAtiva)
+        || Boolean(String(AppState.termoBusca || '').trim());
 
       if (!deveExpandir) {
         const porCartao = {};

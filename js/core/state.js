@@ -1,5 +1,5 @@
 /**
- * Store Centralizado da Aplicação (Estado Único)
+ * Store Centralizado da Aplicação (Estado Único com Reatividade Observer)
  */
 const AppState = {
   lancamentos: StorageService.obterLancamentos(),
@@ -11,33 +11,51 @@ const AppState = {
   filtroRapidoAtivo: 'todos', // 'todos' | 'pendentes' | 'fixas_parcelas' | 'csv' | 'terceiros'
   filtroBlocoAtivo: 'Todos',
   filtroCategoriaAtiva: null,
+  termoBusca: '',
   expandirItensCSVTabela: false,
   idItemModalPagamento: null,
   sugestaoRegraPendente: null,
+  _listeners: [],
 
-  persistirLancamentos() {
+  subscribe(fn) {
+    if (typeof fn === 'function') {
+      this._listeners.push(fn);
+    }
+  },
+
+  notificar() {
+    this._listeners.forEach(fn => fn(this));
+  },
+
+  persistirLancamentos(notificarUI = false) {
     StorageService.salvarLancamentos(this.lancamentos);
+    if (notificarUI) this.notificar();
   },
 
-  persistirRegrasCSV() {
+  persistirRegrasCSV(notificarUI = false) {
     StorageService.salvarRegrasCSV(this.regrasCSV);
+    if (notificarUI) this.notificar();
   },
 
-  persistirPisoConservador() {
+  persistirPisoConservador(notificarUI = false) {
     StorageService.salvarPisoConservador(this.pisoConservador);
+    if (notificarUI) this.notificar();
   },
 
-  persistirHoleritesMensais() {
+  persistirHoleritesMensais(notificarUI = false) {
     StorageService.salvarHoleritesMensais(this.holeritesMensais);
+    if (notificarUI) this.notificar();
   },
 
-  persistirGanhosSazonais() {
+  persistirGanhosSazonais(notificarUI = false) {
     StorageService.salvarGanhosSazonais(this.ganhosSazonais);
+    if (notificarUI) this.notificar();
   },
 
-  definirMes(mes) {
+  definirMes(mes, notificarUI = true) {
     if (!mes) return;
     this.mesSelecionado = mes;
     StorageService.salvarUltimoMes(mes);
+    if (notificarUI) this.notificar();
   }
 };

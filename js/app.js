@@ -1,17 +1,50 @@
 /**
- * Orquestrador Principal do FinançasPro (v0.3.3)
- * - Conecta eventos da DOM aos serviços de domínio e camada de renderização
- * - Piso Conservador Automático, Abertura Inteligente Pós-Dia 26, Holerite & Sazonais e Blindagem Raio-X
+ * Orquestrador Principal do FinançasPro (v0.4.0)
+ * - Conecta eventos da DOM ao store reativo (AppState), serviços de domínio e camada de renderização
  */
 (function initFinancasPro() {
   const inputFiltroMes = document.getElementById('filtroMes');
   inputFiltroMes.value = AppState.mesSelecionado;
+
+  // Registra atualização automática da UI sempre que o AppState notificar mudanças
+  AppState.subscribe(() => RenderUI.atualizarTudo());
 
   // Aplica tema salvo antes do primeiro render
   if (StorageService.obterTema() === 'dark') {
     document.documentElement.classList.add('dark');
     document.getElementById('btnTema').textContent = '☀️';
   }
+
+  // --- Navegação Rápida de Competência (◀ / ▶ / Hoje) ---
+  document.getElementById('btnMesAnterior').addEventListener('click', () => {
+    AppState.definirMes(Utils.somarMeses(AppState.mesSelecionado, -1));
+  });
+
+  document.getElementById('btnMesProximo').addEventListener('click', () => {
+    AppState.definirMes(Utils.somarMeses(AppState.mesSelecionado, 1));
+  });
+
+  document.getElementById('btnMesHoje').addEventListener('click', () => {
+    AppState.definirMes(Utils.obterCompetenciaInicialInteligente(new Date()));
+  });
+
+  // --- Atalhos Globais de Modais (Tecla Esc e clique no backdrop) ---
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      ModalsUI.fecharTodosModais();
+    }
+  });
+
+  ['modalHolerite', 'modalImportarCSV', 'modalConfirmarPagamento', 'modalRegrasCSV'].forEach(modalId => {
+    const overlay = document.getElementById(modalId);
+    if (overlay) {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+          ModalsUI.fecharTodosModais();
+        }
+      });
+    }
+  });
 
   // --- Modal + Holerite & Entradas (Fechamento Dia 26) ---
   document.querySelectorAll('[data-open-holerite]').forEach(btn => {
@@ -25,7 +58,6 @@
     if (el) el.addEventListener('input', () => ModalsUI.atualizarPreviewHolerite());
   });
 
-  // Botão "Usar último holerite como base" (clona o mês anterior em 1 clique)
   document.getElementById('btnClonarUltimoHolerite').addEventListener('click', () => {
     const anterior = FinanceEngine.obterUltimoHoleriteAnterior(AppState.mesSelecionado);
     if (!anterior) {
@@ -40,7 +72,6 @@
     ModalsUI.atualizarPreviewHolerite();
   });
 
-  // Salvar fechamento do holerite mensal
   document.getElementById('btnSalvarHoleriteMensal').addEventListener('click', () => {
     const mes = AppState.mesSelecionado;
     const base = parseFloat(document.getElementById('inputHoleriteBase').value) || 0;
@@ -63,22 +94,18 @@
       atualizadoEm: new Date().toISOString()
     };
 
-    AppState.persistirHoleritesMensais();
     ModalsUI.fecharModalHolerite();
-    RenderUI.atualizarTudo();
+    AppState.persistirHoleritesMensais(true);
   });
 
-  // Voltar mês para o Piso Conservador automático (desfazer fechamento pontual)
   document.getElementById('btnRemoverHoleriteMes').addEventListener('click', () => {
     const mes = AppState.mesSelecionado;
     if (!confirm(`Remover o fechamento manual de ${mes} e voltar a usar o Piso Conservador Automático?`)) return;
     delete AppState.holeritesMensais[mes];
-    AppState.persistirHoleritesMensais();
     ModalsUI.fecharModalHolerite();
-    RenderUI.atualizarTudo();
+    AppState.persistirHoleritesMensais(true);
   });
 
-  // Salvar Ganhos Adicionais / Sazonais Separados (13º, PLR, Férias)
   document.getElementById('btnSalvarSazonais').addEventListener('click', () => {
     const ano = AppState.mesSelecionado.slice(0, 4);
     const decimoTerceiro = Math.max(0, Utils.arredondarMoeda(parseFloat(document.getElementById('inputSazonal13').value) || 0));
@@ -90,12 +117,10 @@
       plrBonus,
       feriasOutros
     };
-    AppState.persistirGanhosSazonais();
     ModalsUI.fecharModalHolerite();
-    RenderUI.atualizarTudo();
+    AppState.persistirGanhosSazonais(true);
   });
 
-  // Atualizar Piso Conservador Global (reajuste salarial)
   document.getElementById('btnSalvarPisoGlobal').addEventListener('click', () => {
     const novoPiso = parseFloat(document.getElementById('inputPisoGlobal').value);
     if (isNaN(novoPiso) || novoPiso <= 0) {
@@ -103,10 +128,9 @@
       return;
     }
     AppState.pisoConservador = Utils.arredondarMoeda(novoPiso);
-    AppState.persistirPisoConservador();
     document.getElementById('inputHoleriteBase').value = AppState.pisoConservador.toFixed(2);
     ModalsUI.atualizarPreviewHolerite();
-    RenderUI.atualizarTudo();
+    AppState.persistirPisoConservador(true);
     alert(`Piso Conservador global atualizado para ${Utils.formatarMoeda(AppState.pisoConservador)}!`);
   });
 
@@ -176,34 +200,40 @@
       valor: Utils.arredondarMoeda(valorNum),
       tipoConta: natureza === 'receita' ? 'Receita' : document.getElementById('tipoConta').value,
       categoria: natureza === 'receita' ? 'Salário & Entradas' : document.getElementById('categoriaLancamento').value,
+      categoriaManual: true,
       origem: document.getElementById('origem').value,
       mesInicio: mesAtual,
       recorrencia,
       qtdParcelas,
       mesFim,
       diaVencimento,
+      terceiroNoCartao: natureza === 'terceiro_no_meu_cartao',
       pagamentosPorMes
     });
 
-    AppState.persistirLancamentos();
-
-    document.getElementById('descricao').value = '';
-    document.getElementById('valor').value = '';
-    document.getElementById('diaVencimento').value = '';
-    document.getElementById('jaPagoNoMes').checked = false;
-    RenderUI.atualizarTudo();
+    document.getElementById('formLancamento').reset();
+    document.getElementById('boxParcelas').classList.add('hidden');
+    sincronizarCamposFormulario();
+    AppState.persistirLancamentos(true);
   });
 
   // --- Controles Globais ---
   inputFiltroMes.addEventListener('change', (e) => {
     AppState.definirMes(e.target.value);
-    RenderUI.atualizarTudo();
   });
 
   document.getElementById('filtroBloco').addEventListener('change', (e) => {
     AppState.filtroBlocoAtivo = e.target.value;
     RenderUI.atualizarTudo();
   });
+
+  const inputBuscaTabela = document.getElementById('inputBuscaTabela');
+  if (inputBuscaTabela) {
+    inputBuscaTabela.addEventListener('input', (e) => {
+      AppState.termoBusca = e.target.value;
+      RenderUI.atualizarTudo();
+    });
+  }
 
   document.getElementById('btnTema').addEventListener('click', () => {
     document.documentElement.classList.toggle('dark');
@@ -215,8 +245,9 @@
 
   document.getElementById('btnExportarBackup').addEventListener('click', () => {
     const payload = {
-      versao: window.APP_VERSION_INFO?.version || '0.3.3',
+      versao: window.APP_VERSION_INFO?.version || '0.4.0',
       exportadoEm: new Date().toISOString(),
+      mesSelecionado: AppState.mesSelecionado,
       pisoConservador: AppState.pisoConservador,
       holeritesMensais: AppState.holeritesMensais,
       ganhosSazonais: AppState.ganhosSazonais,
@@ -230,6 +261,9 @@
     a.download = `financaspro_backup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+
+    StorageService.registrarBackupRealizado();
+    RenderUI.atualizarTudo();
   });
 
   document.getElementById('inputRestaurarBackup').addEventListener('change', (event) => {
@@ -242,6 +276,7 @@
         if (Array.isArray(dados.lancamentos)) {
           AppState.lancamentos = StorageService.migrarLancamentos(dados.lancamentos);
           AppState.persistirLancamentos();
+
           if (Array.isArray(dados.regrasCSV)) {
             AppState.regrasCSV = dados.regrasCSV;
             AppState.persistirRegrasCSV();
@@ -250,14 +285,28 @@
             AppState.pisoConservador = Utils.arredondarMoeda(dados.pisoConservador);
             AppState.persistirPisoConservador();
           }
-          if (dados.holeritesMensais && typeof dados.holeritesMensais === 'object') {
+          if (dados.holeritesMensais && typeof dados.holeritesMensais === 'object' && !Array.isArray(dados.holeritesMensais)) {
             AppState.holeritesMensais = dados.holeritesMensais;
             AppState.persistirHoleritesMensais();
           }
-          if (dados.ganhosSazonais && typeof dados.ganhosSazonais === 'object') {
+          if (dados.ganhosSazonais && typeof dados.ganhosSazonais === 'object' && !Array.isArray(dados.ganhosSazonais)) {
             AppState.ganhosSazonais = dados.ganhosSazonais;
             AppState.persistirGanhosSazonais();
           }
+
+          // Posiciona na competência do backup ou na competência do lançamento mais recente
+          if (dados.mesSelecionado && /^\d{4}-\d{2}$/.test(dados.mesSelecionado)) {
+            AppState.definirMes(dados.mesSelecionado, false);
+          } else if (AppState.lancamentos.length > 0) {
+            const ultimoMes = AppState.lancamentos
+              .map(l => l.mesInicio)
+              .filter(Boolean)
+              .sort()
+              .pop();
+            if (ultimoMes) AppState.definirMes(ultimoMes, false);
+          }
+
+          StorageService.registrarBackupRealizado();
           RenderUI.atualizarTudo();
           alert('Backup restaurado com sucesso!');
         } else {
@@ -272,13 +321,11 @@
   });
 
   document.getElementById('btnCarregarExemplo').addEventListener('click', () => {
-    const mesExemplo = StorageService.obterMesInicial();
+    const mesExemplo = Utils.obterCompetenciaInicialInteligente(new Date());
     if (!confirm(`Carregar os dados iniciais de exemplo para ${mesExemplo}?`)) return;
     AppState.lancamentos = StorageService.obterDadosExemplo();
     AppState.persistirLancamentos();
     AppState.definirMes(mesExemplo);
-    inputFiltroMes.value = mesExemplo;
-    RenderUI.atualizarTudo();
   });
 
   // --- CSV & Modais ---
@@ -323,7 +370,7 @@
     concluirImportacaoCSV(CsvService.parseTextoCSV(texto));
   });
 
-  // Modal Pagamento
+  // Modal Pagamento (aceita R$ 0,00 para contas isentas/zeradas no mês)
   document.getElementById('btnFecharModalPagamento').addEventListener('click', () => ModalsUI.fecharModalPagamento());
   document.getElementById('btnCancelarModalPagamento').addEventListener('click', () => ModalsUI.fecharModalPagamento());
 
@@ -334,7 +381,7 @@
     if (!item) return;
 
     const valInformado = parseFloat(document.getElementById('inputValorRealPagamento').value);
-    const valFinal = !isNaN(valInformado) && valInformado > 0 ? valInformado : item.valor;
+    const valFinal = (!isNaN(valInformado) && valInformado >= 0) ? valInformado : item.valor;
 
     if (!item.pagamentosPorMes) item.pagamentosPorMes = {};
     item.pagamentosPorMes[AppState.mesSelecionado] = {
@@ -342,9 +389,8 @@
       valorPago: Utils.arredondarMoeda(valFinal)
     };
 
-    AppState.persistirLancamentos();
     ModalsUI.fecharModalPagamento();
-    RenderUI.atualizarTudo();
+    AppState.persistirLancamentos(true);
   });
 
   document.getElementById('btnMarcarPendenteModal').addEventListener('click', () => {
@@ -366,12 +412,11 @@
 
   document.getElementById('btnAdicionarRegraCSV').addEventListener('click', () => {
     const palavraInput = document.getElementById('novaPalavra');
-    const catInput = document.getElementById('novaCategoriaRegra');
-    if (!palavraInput.value.trim() || !catInput.value.trim()) return;
+    const catSelect = document.getElementById('novaCategoriaRegra');
+    if (!palavraInput.value.trim() || !catSelect.value.trim()) return;
 
-    CsvService.salvarRegra(palavraInput.value, catInput.value);
+    CsvService.salvarRegra(palavraInput.value, catSelect.value);
     palavraInput.value = '';
-    catInput.value = '';
     ModalsUI.renderizarListaRegras();
     RenderUI.atualizarTudo();
   });
@@ -453,29 +498,27 @@
           }
         }
       });
-      AppState.persistirLancamentos();
-      RenderUI.atualizarTudo();
+      AppState.persistirLancamentos(true);
     } else if (action === 'remover-csv-cartao') {
       const cartao = target.dataset.cartao;
       if (!confirm(`Remover todos os itens importados via CSV de "${cartao}" no mês ${AppState.mesSelecionado}?`)) return;
       AppState.lancamentos = AppState.lancamentos.filter(
         l => !(l.mesInicio === AppState.mesSelecionado && l.origem === cartao && l.importadoCSV === true)
       );
-      AppState.persistirLancamentos();
       document.getElementById('bannerFeedbackImportacao').classList.add('hidden');
-      RenderUI.atualizarTudo();
+      AppState.persistirLancamentos(true);
     } else if (action === 'toggle-terceiro-csv' && id) {
       const item = AppState.lancamentos.find(l => l.id === id);
       if (!item) return;
       item.terceiroNoCartao = !item.terceiroNoCartao;
+      item.categoriaManual = true;
       if (item.terceiroNoCartao) {
         item.categoriaAnterior = item.categoria;
         item.categoria = 'Terceiros';
       } else {
         item.categoria = item.categoriaAnterior || CsvService.classificarDescricao(item.descricao, AppState.regrasCSV);
       }
-      AppState.persistirLancamentos();
-      RenderUI.atualizarTudo();
+      AppState.persistirLancamentos(true);
     } else if (action === 'encerrar-recorrencia' && id) {
       const item = AppState.lancamentos.find(l => l.id === id);
       if (!item) return;
@@ -485,13 +528,11 @@
       } else {
         item.mesFim = Utils.somarMeses(AppState.mesSelecionado, -1);
       }
-      AppState.persistirLancamentos();
-      RenderUI.atualizarTudo();
+      AppState.persistirLancamentos(true);
     } else if (action === 'excluir-lancamento' && id) {
       if (!confirm('Excluir este lançamento completamente?')) return;
       AppState.lancamentos = AppState.lancamentos.filter(l => l.id !== id);
-      AppState.persistirLancamentos();
-      RenderUI.atualizarTudo();
+      AppState.persistirLancamentos(true);
     }
   });
 
@@ -505,14 +546,14 @@
     if (!item) return;
 
     item.categoria = novaCategoria;
+    item.categoriaManual = true;
     if (novaCategoria === 'Terceiros' && item.importadoCSV) {
       item.terceiroNoCartao = true;
     } else if (item.importadoCSV && item.terceiroNoCartao && novaCategoria !== 'Terceiros') {
       item.terceiroNoCartao = false;
     }
 
-    AppState.persistirLancamentos();
-    RenderUI.atualizarTudo();
+    AppState.persistirLancamentos(true);
 
     if (item.importadoCSV && novaCategoria !== 'Outros Gastos' && novaCategoria !== 'Terceiros') {
       const palavra = CsvService.extrairPalavraChaveSugerida(item.descricao);
