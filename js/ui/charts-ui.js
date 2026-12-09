@@ -1,5 +1,5 @@
 /**
- * Camada de Gráficos (Chart.js)
+ * Camada de Visualização Gráfica (Chart.js)
  */
 const ChartsUI = {
   chartTipos: null,
@@ -10,59 +10,98 @@ const ChartsUI = {
 
     const isDark = document.documentElement.classList.contains('dark');
     const corTexto = isDark ? '#cbd5e1' : '#475569';
+    const corGrid = isDark ? 'rgba(148, 163, 184, 0.15)' : 'rgba(148, 163, 184, 0.25)';
 
-    const canvasTipos = document.getElementById('graficoTipos');
-    if (canvasTipos) {
+    // 1. Gráfico Doughnut: Divisão por Tipo de Conta
+    const ctxTipos = document.getElementById('graficoTipos');
+    if (ctxTipos) {
+      const dadosTipos = [
+        resumo.totalCartoesLiquido,
+        resumo.totalCasa,
+        resumo.totalEmprestimos,
+        Math.max(0, resumo.terceirosAPagar)
+      ];
+
       if (this.chartTipos) this.chartTipos.destroy();
-      this.chartTipos = new Chart(canvasTipos.getContext('2d'), {
+      this.chartTipos = new Chart(ctxTipos, {
         type: 'doughnut',
         data: {
-          labels: ['Cartões', 'Empréstimos', 'Casa & Apê', 'Terceiros'],
+          labels: ['Cartões (Líq.)', 'Casa & Apê', 'Empréstimos', 'Terceiros a Pagar'],
           datasets: [{
-            data: [
-              resumo.totalCartoesLiquido,
-              resumo.totalEmprestimos,
-              resumo.totalCasa,
-              resumo.terceirosAPagar
-            ],
-            backgroundColor: ['#9333ea', '#f59e0b', '#0284c7', '#0d9488'],
-            borderWidth: 0
+            data: dadosTipos,
+            backgroundColor: ['#9333ea', '#0284c7', '#f59e0b', '#0d9488'],
+            borderWidth: 0,
+            hoverOffset: 6
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          cutout: '65%',
           plugins: {
-            legend: { position: 'right', labels: { color: corTexto, boxWidth: 12 } }
+            legend: {
+              position: 'bottom',
+              labels: { color: corTexto, boxWidth: 12, font: { size: 11 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.label}: ${Utils.formatarMoeda(ctx.parsed)}`
+              }
+            }
           }
         }
       });
     }
 
-    const canvasBalanco = document.getElementById('graficoBalanco');
-    if (canvasBalanco) {
+    // 2. Gráfico de Barras: Balanço Mensal (Piso vs Receita Real vs Custo vs Sobra)
+    const ctxBalanco = document.getElementById('graficoBalanco');
+    if (ctxBalanco) {
       if (this.chartBalanco) this.chartBalanco.destroy();
-      this.chartBalanco = new Chart(canvasBalanco.getContext('2d'), {
+      this.chartBalanco = new Chart(ctxBalanco, {
         type: 'bar',
         data: {
-          labels: ['Entradas', 'Custo Real', 'Sobra'],
+          labels: ['Piso Base', 'Entradas Totais', 'Custo Real', 'Sobra Real'],
           datasets: [{
+            label: 'R$',
             data: [
+              resumo.pisoGarantido,
               resumo.totalReceitas,
               resumo.custoRealMes,
-              Math.max(0, resumo.sobraReal)
+              resumo.sobraReal
             ],
-            backgroundColor: ['#10b981', '#e11d48', '#6366f1'],
+            backgroundColor: [
+              '#6366f1',
+              '#10b981',
+              '#f43f5e',
+              resumo.sobraReal >= 0 ? '#0ea5e9' : '#dc2626'
+            ],
             borderRadius: 8
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${Utils.formatarMoeda(ctx.parsed.y)}`
+              }
+            }
+          },
           scales: {
-            y: { ticks: { color: corTexto }, grid: { color: isDark ? '#334155' : '#e2e8f0' } },
-            x: { ticks: { color: corTexto }, grid: { display: false } }
+            x: {
+              ticks: { color: corTexto, font: { size: 11 } },
+              grid: { display: false }
+            },
+            y: {
+              ticks: {
+                color: corTexto,
+                font: { size: 11 },
+                callback: (v) => `R$ ${v}`
+              },
+              grid: { color: corGrid }
+            }
           }
         }
       });

@@ -1,23 +1,18 @@
-# Changelog
+# Changelog — FinançasPro
 
-Todas as alterações notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Semantic Versioning](https://semver.org/).
+## [0.4.0] - 2026-12-09
+### Corrigido
+- **Contabilidade de Terceiros:** Compras de terceiros no cartão agora são isoladas antes da soma de `Falta Pagar` e `Já Pago`, evitando distorção no saldo a pagar do usuário.
+- **Persistência da Competência:** `StorageService.obterMesInicial()` agora respeita o último mês selecionado (`ULTIMO_MES`), com botão rápido `Hoje` para retornar à abertura inteligente pós-dia 26.
+- **Reset de Formulário:** Cadastro de novos lançamentos agora restaura estados `disabled` e visibilidade de parcelas corretamente após o submit.
+- **Pagamento com Valor Zero:** Baixa de contas variáveis agora aceita `R$ 0,00` (isenção/desconto total no mês) sem reverter ao valor previsto.
+- **Classes Tailwind v3:** Substituídas classes `backdrop-blur-xs` e `shadow-xs` por `backdrop-blur-sm` e `shadow-sm` para funcionamento correto via CDN.
 
-## [0.3.3] - 2026-12-08
-### Adicionado e Corrigido
-- **Piso Conservador Automático (R$ 4.227,31):** Pré-configurado com base nos demonstrativos da Vivo (sem extras/sobreaviso), aplicado automaticamente aos meses sem fechamento manual e editável globalmente para reajustes salariais.
-- **Abertura Inteligente Pós-Dia 26:** Ao abrir o aplicativo a partir do dia 26 de cada mês, a competência já posiciona automaticamente no mês seguinte para o lançamento do fechamento do holerite.
-- **Modal `+ Holerite & Entradas`:** Fechamento mensal detalhado (Salário Líquido Base + Sobreaviso/Extras/Noturno - Descontos Pontuais), botão *"Usar último holerite como base"* para clonagem em 1 clique e seção separada para Ganhos Sazonais (13º Salário, PLR/Bônus e Férias/Outros) com card anual próprio.
-- **Blindagem no Raio-X:** O indicador de comprometimento calcula o peso das despesas diretamente sobre o Piso Conservador garantido, alertando se o orçamento cabe no salário base sem depender de plantões.
-- **Correção de Metadados Offline:** Adicionado `js/version-data.js` e `version.json` para eliminar erro 404 na execução local (`file://`).
-
-## [0.3.2] - 2026-12-08
-### Corrigido e Refatorado
-- **Funcionamento 100% Offline / Sem Servidor Local (`file://`):** Arquitetura modular em camadas (`core/`, `services/`, `ui/`), prevenção de XSS e ordenação cronológica.
-
-## [0.3.0] - 2026-12-08
 ### Adicionado
-- Painel unificado, Raio-X por categoria e baixa mensal de contas fixas.
-
-## [0.2.0] - 2026-12-08
-### Adicionado
-- Parser CSV do Nubank (`date,title,amount`) com tratamento de estornos e ignorar de `Pagamento recebido`.
+- **Navegação Rápida de Mês (`◀` / `▶` / `Hoje`):** Troca de competência em 1 clique no cabeçalho.
+- **Busca Instantânea na Tabela:** Filtro por descrição em tempo real.
+- **Prevenção de Duplicidade CSV:** Ignora linhas idênticas (`data + título + valor`) já existentes no mesmo mês e cartão.
+- **Proteção contra Edição Manual:** Novas regras CSV não sobrescrevem itens cuja categoria foi editada manualmente (`categoriaManual`).
+- **Regex de Palavra Inteira:** Evita falsos positivos para termos curtos (ex: `99`) nas regras automáticas.
+- **Seletor Padronizado no Modal de Regras:** Evita criação de categorias duplicadas por erro de digitação.
+- **Atalhos de Modal & Lembrete de Backup:** Fechamento com tecla `Esc` / clique no fundo e alerta discreto após 30 dias sem backup JSON.

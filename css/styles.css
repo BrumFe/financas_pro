@@ -1,22 +1,15 @@
-/* Estilos complementares ao Tailwind CSS */
+/* Scrollbar customizada e ajustes finos */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.4);
+  background: rgba(148, 163, 184, 0.45);
   border-radius: 9999px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.6);
-}
-
-input[type="month"]::-webkit-calendar-picker-indicator {
-  cursor: pointer;
+  background: rgba(100, 116, 139, 0.7);
 }

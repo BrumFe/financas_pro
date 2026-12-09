@@ -1,16 +1,9 @@
 {
-  "name": "FinançasPro - Controle Pessoal",
+  "name": "FinançasPro - Controle Financeiro Unificado",
   "short_name": "FinançasPro",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#4f46e5",
-  "description": "Controle financeiro mensal com recorrências programadas, gestão de terceiros e analisador de fatura CSV.",
-  "icons": [
-    {
-      "src": "https://cdn-icons-png.flaticon.com/512/2830/2830284.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
-  ]
+  "description": "Controle financeiro pessoal mensal, holerite, piso garantido e raio-x de faturas CSV."
 }

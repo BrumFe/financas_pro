@@ -11,7 +11,6 @@ const ModalsUI = {
     document.getElementById('tituloModalHolerite').textContent = `Holerite & Entradas (${mes})`;
     document.getElementById('anoSazonalLabel').textContent = ano;
 
-    // Preenche Holerite Mensal (se já existir fechado, usa valores salvos; senão inicia com Piso Conservador)
     document.getElementById('inputHoleriteBase').value = holeriteAtual
       ? Number(holeriteAtual.salarioBase).toFixed(2)
       : Number(AppState.pisoConservador).toFixed(2);
@@ -23,18 +22,15 @@ const ModalsUI = {
       : '0.00';
     document.getElementById('inputHoleriteObs').value = holeriteAtual?.observacao || '';
 
-    // Exibe botão de remover fechamento caso o mês já tenha holerite fechado
     const btnRemoverFechamento = document.getElementById('btnRemoverHoleriteMes');
     if (btnRemoverFechamento) {
       btnRemoverFechamento.classList.toggle('hidden', !holeriteAtual);
     }
 
-    // Preenche Ganhos Sazonais do Ano
     document.getElementById('inputSazonal13').value = Number(sazonalAno.decimoTerceiro || 0).toFixed(2);
     document.getElementById('inputSazonalPLR').value = Number(sazonalAno.plrBonus || 0).toFixed(2);
     document.getElementById('inputSazonalFerias').value = Number(sazonalAno.feriasOutros || 0).toFixed(2);
 
-    // Preenche Piso Conservador Global
     document.getElementById('inputPisoGlobal').value = Number(AppState.pisoConservador).toFixed(2);
 
     this.atualizarPreviewHolerite();
@@ -90,12 +86,21 @@ const ModalsUI = {
   },
 
   abrirModalRegras() {
+    this.popularSelectCategoriasRegra();
     this.renderizarListaRegras();
     document.getElementById('modalRegrasCSV').classList.remove('hidden');
   },
 
   fecharModalRegras() {
     document.getElementById('modalRegrasCSV').classList.add('hidden');
+  },
+
+  popularSelectCategoriasRegra() {
+    const select = document.getElementById('novaCategoriaRegra');
+    if (!select) return;
+    select.innerHTML = StorageService.CATEGORIAS_PADRAO
+      .map(cat => `<option value="${Utils.escapeHTML(cat)}">${Utils.escapeHTML(cat)}</option>`)
+      .join('');
   },
 
   renderizarListaRegras() {
@@ -122,5 +127,12 @@ const ModalsUI = {
     AppState.sugestaoRegraPendente = null;
     const banner = document.getElementById('bannerSugestaoRegra');
     if (banner) banner.classList.add('hidden');
+  },
+
+  fecharTodosModais() {
+    this.fecharModalHolerite();
+    this.fecharModalCSV();
+    this.fecharModalPagamento();
+    this.fecharModalRegras();
   }
 };

@@ -1,13 +1,24 @@
 /**
  * Serviço de Análise e Importação de Faturas CSV (RFC-4180)
  * - Suporta separadores vírgula ou ponto-e-vírgula e valores entre aspas ("39,19", "- 1.715,54")
- * - Ignora "Pagamento recebido" e abate estornos automaticamente
+ * - Ignora "Pagamento recebido", abate estornos e evita duplicidades no mesmo mês/cartão
  */
 const CsvService = {
+  _correspondeTermo(textoLower, palavra) {
+    const termo = String(palavra || '').trim().toLowerCase();
+    if (!termo) return false;
+    // Para termos curtos ou puramente numéricos (ex: '99'), exige palavra inteira para evitar falsos positivos
+    if (termo.length <= 3 || /^\d+$/.test(termo)) {
+      const regex = new RegExp(`\\b${Utils.escaparRegex(termo)}\\b`, 'i');
+      return regex.test(textoLower);
+    }
+    return textoLower.includes(termo);
+  },
+
   classificarDescricao(titulo, regras) {
     const lower = String(titulo || '').toLowerCase();
     for (const regra of regras) {
-      if (regra.palavra && lower.includes(regra.palavra)) {
+      if (this._correspondeTermo(lower, regra.palavra)) {
         return regra.categoria;
       }
     }
@@ -92,6 +103,10 @@ const CsvService = {
     return itens;
   },
 
+  _gerarAssinatura(data, titulo, valor) {
+    return `${String(data || '').trim()}|${String(titulo || '').trim().toLowerCase()}|${Utils.arredondarMoeda(valor)}`;
+  },
+
   importarParaEstado(itensBrutos, { mesAlvo, origemCartao, modoImportacao }) {
     if (!Array.isArray(itensBrutos) || itensBrutos.length === 0) {
       return { ok: false, mensagem: 'Nenhum lançamento válido encontrado no CSV. Verifique o formato (date,title,amount).' };
@@ -103,9 +118,17 @@ const CsvService = {
       );
     }
 
+    // Mapeia assinaturas já existentes no mês/cartão para evitar duplicar compras em importação incremental
+    const assinaturasExistentes = new Set(
+      AppState.lancamentos
+        .filter(l => l.mesInicio === mesAlvo && l.origem === origemCartao && l.importadoCSV === true)
+        .map(l => this._gerarAssinatura(l.dataCompra, l.descricao, l.valor))
+    );
+
     let totalLiquido = 0;
     let totalEstornos = 0;
     let qtdIgnorados = 0;
+    let qtdDuplicados = 0;
     let qtdImportados = 0;
     const baseId = Date.now();
 
@@ -114,6 +137,13 @@ const CsvService = {
         qtdIgnorados++;
         return;
       }
+
+      const assinatura = this._gerarAssinatura(item.data, item.titulo, item.valor);
+      if (assinaturasExistentes.has(assinatura)) {
+        qtdDuplicados++;
+        return;
+      }
+      assinaturasExistentes.add(assinatura);
 
       const categoria = this.classificarDescricao(item.titulo, AppState.regrasCSV);
       totalLiquido += item.valor;
@@ -128,6 +158,7 @@ const CsvService = {
         valor: item.valor,
         tipoConta: 'Cartões',
         categoria,
+        categoriaManual: false,
         origem: origemCartao,
         mesInicio: mesAlvo,
         recorrencia: 'unica',
@@ -150,6 +181,7 @@ const CsvService = {
     ];
     if (totalEstornos > 0) detalhes.push(`estornos abatidos: -${Utils.formatarMoeda(totalEstornos)}`);
     if (qtdIgnorados > 0) detalhes.push(`${qtdIgnorados} pgto(s) anterior(es) ignorado(s)`);
+    if (qtdDuplicados > 0) detalhes.push(`${qtdDuplicados} duplicado(s) ignorado(s)`);
 
     return {
       ok: true,
@@ -170,8 +202,14 @@ const CsvService = {
     }
     AppState.persistirRegrasCSV();
 
+    // Aplica retroativamente no mês selecionado apenas nos itens que não foram editados manualmente
     AppState.lancamentos.forEach(item => {
-      if (item.importadoCSV && item.mesInicio === AppState.mesSelecionado && item.descricao.toLowerCase().includes(termo)) {
+      if (
+        item.importadoCSV &&
+        !item.categoriaManual &&
+        item.mesInicio === AppState.mesSelecionado &&
+        this._correspondeTermo(item.descricao.toLowerCase(), termo)
+      ) {
         item.categoria = cat;
       }
     });
