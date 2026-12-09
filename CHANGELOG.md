@@ -2,18 +2,20 @@
 
 Todas as alterações notáveis deste projeto serão documentadas neste arquivo seguindo o padrão [Semantic Versioning](https://semver.org/).
 
-## [0.4.0] - 2026-12-08
-### Adicionado
-- **Tela Única Consolidada:** Unificação do Painel Mensal e do Raio-X da Fatura CSV em uma única interface sem troca de abas.
-- **Raio-X por Categoria de Consumo:** Cards interativos no painel principal somando gastos da fatura CSV e contas manuais/fixas por categoria, com filtro por clique.
-- **Contas Fixas com Baixa Mensal (`Pendente` vs `Pago`):** Controle mensal de contas recorrentes (luz, água, internet, parcela apê) permitindo confirmar o valor real pago no mês sem alterar a previsão dos meses seguintes, além do card **Falta Pagar no Mês**.
-- **Edição Inline de Categoria com Aprendizado Automático:** Trocar a categoria de uma compra CSV sugere salvar uma regra permanente com um clique.
-- **Abatimento de Terceiros Item a Item no CSV:** Botão *"É de terceiro"* direto nas compras importadas do cartão para abater da fatura líquida e somar em Terceiros.
-- **Filtros Rápidos:** Alternância instantânea entre *Ver Tudo*, *Falta Pagar*, *Fixas & Parcelas*, *Itens Fatura CSV* e *Terceiros*.
+## [0.3.2] - 2026-12-08
+### Corrigido e Refatorado
+- **Funcionamento 100% Offline / Sem Servidor Local (`file://`):** Eliminada a dependência de `fetch('./version.json')` que causava erro CORS ao abrir o `index.html` diretamente no navegador sem servidor HTTP/Python. O metadado de versão agora é carregado via `js/version-data.js` e sincronizado automaticamente pelo GitHub Actions e hook local.
+- **Arquitetura Modular Profissional:** Separação clara de responsabilidades em camadas (`core/`, `services/`, `ui/`), eliminando acoplamento entre DOM, estado e regras de negócio.
+- **Prevenção de XSS e Bugs de Escape:** Sanitização HTML (`escapeHTML`) nas descrições e regras CSV, e uso de `data-*` attributes no lugar de strings interpoladas em `onclick` (corrigindo quebra com apóstrofos em nomes de categorias/estabelecimentos).
+- **Ordenação Cronológica e Consistência de Filtros:** Ordenação automática por dia de vencimento/data na tabela e sincronização do estado de filtros e tema antes da renderização.
+
+## [0.3.1] - 2026-12-08
+### Corrigido
+- Ajustes pontuais de layout e sincronização da base funcional.
 
 ## [0.3.0] - 2026-12-08
 ### Adicionado
-- Exibição automática de versão e número de build no cabeçalho (`version.json` + `js/version.js`).
+- Exibição automática de versão e número de build no cabeçalho.
 
 ## [0.2.0] - 2026-12-08
 ### Adicionado

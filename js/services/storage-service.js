@@ -1,5 +1,5 @@
 /**
- * Módulo de Persistência Local (localStorage), Migração Segura e Backup JSON
+ * Camada de Persistência Local (localStorage), Migração de Dados e Backup JSON
  */
 const StorageService = {
   KEYS: {
@@ -25,18 +25,34 @@ const StorageService = {
     'Outros Gastos'
   ],
 
+  REGRAS_CSV_PADRAO: [
+    { palavra: 'uber', categoria: 'Transporte & Mobilidade' },
+    { palavra: '99', categoria: 'Transporte & Mobilidade' },
+    { palavra: 'whoosh', categoria: 'Transporte & Mobilidade' },
+    { palavra: 'patinetes', categoria: 'Transporte & Mobilidade' },
+    { palavra: 'ifood', categoria: 'Alimentação & Delivery' },
+    { palavra: 'fresgo', categoria: 'Alimentação & Delivery' },
+    { palavra: 'mercado', categoria: 'Supermercado' },
+    { palavra: 'carrefour', categoria: 'Supermercado' },
+    { palavra: 'assai', categoria: 'Supermercado' },
+    { palavra: 'drogaria', categoria: 'Farmácia & Saúde' },
+    { palavra: 'farmacia', categoria: 'Farmácia & Saúde' },
+    { palavra: 'parcela', categoria: 'Compras Parceladas' },
+    { palavra: 'netflix', categoria: 'Assinaturas & Serviços' },
+    { palavra: 'spotify', categoria: 'Assinaturas & Serviços' }
+  ],
+
   obterLancamentos() {
     try {
       const raw = localStorage.getItem(this.KEYS.LANCAMENTOS);
       const lista = raw ? JSON.parse(raw) : [];
       return this.migrarLancamentos(lista);
     } catch (e) {
-      console.error('Erro ao ler lançamentos:', e);
+      console.error('Erro ao ler lançamentos do localStorage:', e);
       return [];
     }
   },
 
-  // Garante retrocompatibilidade com registros criados nas versões v0.1 a v0.3
   migrarLancamentos(lista) {
     if (!Array.isArray(lista)) return [];
     return lista.map(item => {
@@ -50,9 +66,10 @@ const StorageService = {
       }
       return {
         ...item,
+        valor: Number(item.valor) || 0,
         categoria,
         diaVencimento: item.diaVencimento || null,
-        pagamentosPorMes: item.pagamentosPorMes || {}
+        pagamentosPorMes: item.pagamentosPorMes && typeof item.pagamentosPorMes === 'object' ? item.pagamentosPorMes : {}
       };
     });
   },
@@ -72,32 +89,26 @@ const StorageService = {
   },
 
   obterRegrasCSV() {
-    const padrao = [
-      { palavra: 'uber', categoria: 'Transporte & Mobilidade' },
-      { palavra: '99', categoria: 'Transporte & Mobilidade' },
-      { palavra: 'whoosh', categoria: 'Transporte & Mobilidade' },
-      { palavra: 'patinetes', categoria: 'Transporte & Mobilidade' },
-      { palavra: 'ifood', categoria: 'Alimentação & Delivery' },
-      { palavra: 'fresgo', categoria: 'Alimentação & Delivery' },
-      { palavra: 'mercado', categoria: 'Supermercado' },
-      { palavra: 'carrefour', categoria: 'Supermercado' },
-      { palavra: 'assai', categoria: 'Supermercado' },
-      { palavra: 'drogaria', categoria: 'Farmácia & Saúde' },
-      { palavra: 'farmacia', categoria: 'Farmácia & Saúde' },
-      { palavra: 'parcela', categoria: 'Compras Parceladas' },
-      { palavra: 'netflix', categoria: 'Assinaturas & Serviços' },
-      { palavra: 'spotify', categoria: 'Assinaturas & Serviços' }
-    ];
     try {
       const raw = localStorage.getItem(this.KEYS.REGRAS_CSV);
-      return raw ? JSON.parse(raw) : padrao;
+      if (!raw) return [...this.REGRAS_CSV_PADRAO];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [...this.REGRAS_CSV_PADRAO];
     } catch {
-      return padrao;
+      return [...this.REGRAS_CSV_PADRAO];
     }
   },
 
   salvarRegrasCSV(regras) {
     localStorage.setItem(this.KEYS.REGRAS_CSV, JSON.stringify(regras));
+  },
+
+  obterTema() {
+    return localStorage.getItem(this.KEYS.TEMA) || 'light';
+  },
+
+  salvarTema(tema) {
+    localStorage.setItem(this.KEYS.TEMA, tema);
   },
 
   obterDadosExemplo() {
