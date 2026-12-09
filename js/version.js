@@ -6,7 +6,7 @@
   if (!badge) return;
 
   const info = window.APP_VERSION_INFO || {
-    version: '0.3.2',
+    version: '0.3.3',
     build: 'local',
     commit: 'local',
     updatedAt: ''

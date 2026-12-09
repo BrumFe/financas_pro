@@ -1,15 +1,18 @@
 /**
- * Camada de Persistência Local (localStorage), Migração de Dados e Backup JSON
+ * Camada de Persistência Local (localStorage), Migração de Dados, Holerites e Backup JSON
  */
 const StorageService = {
   KEYS: {
     LANCAMENTOS: 'financas_pro_lancamentos_v4',
     ULTIMO_MES: 'financas_pro_ultimo_mes_v4',
     REGRAS_CSV: 'financas_pro_regras_csv_v4',
-    TEMA: 'financas_pro_tema_v4'
+    TEMA: 'financas_pro_tema_v4',
+    PISO_CONSERVADOR: 'financas_pro_piso_conservador_v4',
+    HOLERITES_MENSAIS: 'financas_pro_holerites_mensais_v4',
+    GANHOS_SAZONAIS: 'financas_pro_ganhos_sazonais_v4'
   },
 
-  MES_INICIAL_PADRAO: '2027-01',
+  PISO_CONSERVADOR_PADRAO: 4227.31,
 
   CATEGORIAS_PADRAO: [
     'Casa & Contas Fixas',
@@ -78,14 +81,56 @@ const StorageService = {
     localStorage.setItem(this.KEYS.LANCAMENTOS, JSON.stringify(lista));
   },
 
-  obterUltimoMes() {
-    return localStorage.getItem(this.KEYS.ULTIMO_MES) || this.MES_INICIAL_PADRAO;
+  obterMesInicial() {
+    // Abertura inteligente: a partir do dia 26, sempre posiciona no mês seguinte para fechamento do holerite
+    return Utils.obterCompetenciaInicialInteligente(new Date());
   },
 
   salvarUltimoMes(mes) {
     if (mes) {
       localStorage.setItem(this.KEYS.ULTIMO_MES, mes);
     }
+  },
+
+  obterPisoConservador() {
+    const raw = localStorage.getItem(this.KEYS.PISO_CONSERVADOR);
+    const val = raw !== null ? parseFloat(raw) : NaN;
+    return !isNaN(val) && val > 0 ? Utils.arredondarMoeda(val) : this.PISO_CONSERVADOR_PADRAO;
+  },
+
+  salvarPisoConservador(valor) {
+    const num = parseFloat(valor);
+    if (!isNaN(num) && num > 0) {
+      localStorage.setItem(this.KEYS.PISO_CONSERVADOR, String(Utils.arredondarMoeda(num)));
+    }
+  },
+
+  obterHoleritesMensais() {
+    try {
+      const raw = localStorage.getItem(this.KEYS.HOLERITES_MENSAIS);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  },
+
+  salvarHoleritesMensais(mapa) {
+    localStorage.setItem(this.KEYS.HOLERITES_MENSAIS, JSON.stringify(mapa || {}));
+  },
+
+  obterGanhosSazonais() {
+    try {
+      const raw = localStorage.getItem(this.KEYS.GANHOS_SAZONAIS);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  },
+
+  salvarGanhosSazonais(mapa) {
+    localStorage.setItem(this.KEYS.GANHOS_SAZONAIS, JSON.stringify(mapa || {}));
   },
 
   obterRegrasCSV() {
@@ -112,22 +157,11 @@ const StorageService = {
   },
 
   obterDadosExemplo() {
+    const mesBase = this.obterMesInicial();
+    const anoBase = mesBase.slice(0, 4);
+    const mesFimParcela = Utils.somarMeses(mesBase, 9);
+
     return [
-      {
-        id: 101,
-        natureza: 'receita',
-        descricao: 'Salário Mensal',
-        valor: 4100.00,
-        tipoConta: 'Receita',
-        categoria: 'Salário & Entradas',
-        origem: 'Débito / Pix',
-        mesInicio: '2027-01',
-        recorrencia: 'fixa',
-        qtdParcelas: null,
-        mesFim: null,
-        diaVencimento: 5,
-        pagamentosPorMes: { '2027-01': { pago: true, valorPago: 4100.00 } }
-      },
       {
         id: 102,
         natureza: 'despesa',
@@ -136,12 +170,12 @@ const StorageService = {
         tipoConta: 'Casa & Apê',
         categoria: 'Casa & Contas Fixas',
         origem: 'Débito / Pix',
-        mesInicio: '2027-01',
+        mesInicio: mesBase,
         recorrencia: 'fixa',
         qtdParcelas: null,
         mesFim: null,
         diaVencimento: 10,
-        pagamentosPorMes: { '2027-01': { pago: true, valorPago: 1384.01 } }
+        pagamentosPorMes: { [mesBase]: { pago: true, valorPago: 1384.01 } }
       },
       {
         id: 103,
@@ -151,7 +185,7 @@ const StorageService = {
         tipoConta: 'Casa & Apê',
         categoria: 'Casa & Contas Fixas',
         origem: 'Débito / Pix',
-        mesInicio: '2027-01',
+        mesInicio: mesBase,
         recorrencia: 'fixa',
         qtdParcelas: null,
         mesFim: null,
@@ -166,7 +200,7 @@ const StorageService = {
         tipoConta: 'Casa & Apê',
         categoria: 'Casa & Contas Fixas',
         origem: 'Débito / Pix',
-        mesInicio: '2027-01',
+        mesInicio: mesBase,
         recorrencia: 'fixa',
         qtdParcelas: null,
         mesFim: null,
@@ -176,15 +210,15 @@ const StorageService = {
       {
         id: 105,
         natureza: 'despesa',
-        descricao: 'Seguro (Cartão do Pai)',
+        descricao: `Seguro (${anoBase}) - Cartão do Pai`,
         valor: 134.00,
         tipoConta: 'Terceiros',
         categoria: 'Terceiros',
         origem: 'Cartão do Pai',
-        mesInicio: '2027-01',
+        mesInicio: mesBase,
         recorrencia: 'parcelada',
         qtdParcelas: 10,
-        mesFim: '2027-10',
+        mesFim: mesFimParcela,
         diaVencimento: 12,
         pagamentosPorMes: {}
       }

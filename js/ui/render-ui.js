@@ -1,21 +1,46 @@
 /**
- * Camada de Renderização da Interface (Cards Executivos, Blocos, Raio-X e Tabela Unificada)
+ * Camada de Renderização da Interface (Cards Executivos, Sazonal Anual, Blocos, Raio-X Blindado e Tabela)
  */
 const RenderUI = {
   atualizarTudo() {
     const ativos = FinanceEngine.obterItensDoMes(AppState.lancamentos, AppState.mesSelecionado);
-    const resumo = FinanceEngine.calcularResumoMensal(ativos);
+    const resumo = FinanceEngine.calcularResumoMensal(ativos, AppState.mesSelecionado);
+    const anoAtual = AppState.mesSelecionado.slice(0, 4);
+    const resumoSazonal = FinanceEngine.obterResumoSazonalAnual(anoAtual);
 
-    this.renderizarCardsExecutivos(resumo);
+    this.renderizarCardsExecutivos(resumo, resumoSazonal);
     this.renderizarBlocosPorConta(resumo);
-    this.renderizarRaioXCategorias(resumo.mapaCategorias, resumo.custoRealMes);
+    this.renderizarRaioXCategorias(resumo);
     this.atualizarBotoesFiltroRapido();
     this.renderizarTabelaUnificada(ativos);
     ChartsUI.atualizar(resumo);
   },
 
-  renderizarCardsExecutivos(resumo) {
+  renderizarCardsExecutivos(resumo, resumoSazonal) {
     document.getElementById('cardReceitas').textContent = Utils.formatarMoeda(resumo.totalReceitas);
+
+    const badgeHolerite = document.getElementById('badgeStatusHolerite');
+    const subtextoReceitas = document.getElementById('subtextoReceitas');
+
+    if (resumo.infoHolerite.possuiHoleriteFechado) {
+      badgeHolerite.textContent = 'Holerite Fechado';
+      badgeHolerite.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300';
+      const det = resumo.infoHolerite.detalhes;
+      const extras = Number(det.extrasSobreaviso || 0);
+      const desc = Number(det.descontosPontuais || 0);
+      const partes = [`Base: ${Utils.formatarMoeda(det.salarioBase)}`];
+      if (extras > 0) partes.push(`+${Utils.formatarMoeda(extras)} extras`);
+      if (desc > 0) partes.push(`-${Utils.formatarMoeda(desc)} desc.`);
+      if (resumo.receitasAvulsas > 0) partes.push(`+${Utils.formatarMoeda(resumo.receitasAvulsas)} avulsas`);
+      subtextoReceitas.textContent = partes.join(' • ');
+    } else {
+      badgeHolerite.textContent = 'Piso Conservador';
+      badgeHolerite.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300';
+      subtextoReceitas.textContent = resumo.receitasAvulsas > 0
+        ? `Piso base (${Utils.formatarMoeda(resumo.pisoGarantido)}) + ${Utils.formatarMoeda(resumo.receitasAvulsas)} avulsas`
+        : 'Base garantida sem extras/sobreaviso';
+    }
+
     document.getElementById('cardDespesas').textContent = Utils.formatarMoeda(resumo.custoRealMes);
     document.getElementById('subtextoAbatimento').textContent = resumo.abatimentoTerceirosCartao > 0
       ? `Já abatido ${Utils.formatarMoeda(resumo.abatimentoTerceirosCartao)} de terceiros`
@@ -27,17 +52,25 @@ const RenderUI = {
       resumo.sobraReal >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
     }`;
 
+    // Barra de progresso reflete o comprometimento sobre o Piso Conservador garantido
+    const pctPiso = resumo.percentualComprometidoPiso;
+    const pctBarra = Math.min(100, Math.max(0, pctPiso));
+    document.getElementById('percentualGasto').textContent = `${pctPiso}% do piso`;
+    const barra = document.getElementById('barraProgresso');
+    barra.style.width = `${pctBarra}%`;
+    barra.className = `h-2 rounded-full transition-all duration-300 ${
+      pctPiso > 100 ? 'bg-rose-600' : pctPiso > 85 ? 'bg-amber-500' : 'bg-indigo-600'
+    }`;
+
     document.getElementById('cardFaltaPagar').textContent = Utils.formatarMoeda(resumo.totalFaltaPagar);
     document.getElementById('subtextoFaltaPagar').textContent =
       `${resumo.qtdPendentes} pendente(s) • Pago: ${Utils.formatarMoeda(resumo.totalJaPago)}`;
 
-    const pct = resumo.percentualComprometido;
-    document.getElementById('percentualGasto').textContent = `${pct}% da renda`;
-    const barra = document.getElementById('barraProgresso');
-    barra.style.width = `${pct}%`;
-    barra.className = `h-2 rounded-full transition-all duration-300 ${
-      pct > 90 ? 'bg-rose-600' : pct > 75 ? 'bg-amber-500' : 'bg-indigo-600'
-    }`;
+    // Card Anual Próprio para Ganhos Sazonais (13º, PLR, Férias)
+    document.getElementById('tituloCardSazonalAnual').textContent = `Ganhos Sazonais (${resumoSazonal.ano})`;
+    document.getElementById('cardSazonalAnualTotal').textContent = Utils.formatarMoeda(resumoSazonal.totalAnual);
+    document.getElementById('detalheSazonalAnual').textContent =
+      `13º: ${Utils.formatarMoeda(resumoSazonal.decimoTerceiro)} • PLR: ${Utils.formatarMoeda(resumoSazonal.plrBonus)} • Férias/Outros: ${Utils.formatarMoeda(resumoSazonal.feriasOutros)}`;
   },
 
   renderizarBlocosPorConta(resumo) {
@@ -59,9 +92,32 @@ const RenderUI = {
       `Pagar: ${Utils.formatarMoeda(resumo.terceirosAPagar)} | Abater: ${Utils.formatarMoeda(resumo.abatimentoTerceirosCartao)}`;
   },
 
-  renderizarRaioXCategorias(mapaCategorias, custoRealMes) {
+  renderizarRaioXCategorias(resumo) {
+    const { mapaCategorias, custoRealMes, pisoGarantido, percentualComprometidoPiso, sobraSobrePiso } = resumo;
     const container = document.getElementById('gridRaioXCategorias');
     const chipFiltro = document.getElementById('chipFiltroCategoriaAtiva');
+
+    // Blindagem no Raio-X: indicador sobre o Piso Conservador garantido
+    const elBlindagem = document.getElementById('bannerBlindagemPiso');
+    if (elBlindagem) {
+      const cabeNoPiso = sobraSobrePiso >= 0;
+      elBlindagem.className = `px-3.5 py-2 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+        cabeNoPiso
+          ? 'bg-emerald-50/70 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+          : 'bg-rose-50/80 dark:bg-rose-900/20 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+      }`;
+      elBlindagem.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="font-bold">🛡️ Blindagem sobre Piso Garantido (${Utils.formatarMoeda(pisoGarantido)}):</span>
+          <span><strong>${percentualComprometidoPiso}%</strong> comprometido</span>
+        </div>
+        <span class="font-semibold">
+          ${cabeNoPiso
+            ? `✓ Cabe no salário base (folga de ${Utils.formatarMoeda(sobraSobrePiso)} sem extras)`
+            : `⚠️ Ultrapassa o piso base em ${Utils.formatarMoeda(Math.abs(sobraSobrePiso))} (depende de extras/sobreaviso)`}
+        </span>
+      `;
+    }
 
     if (AppState.filtroCategoriaAtiva) {
       chipFiltro.classList.remove('hidden');
@@ -84,7 +140,8 @@ const RenderUI = {
     }
 
     container.innerHTML = categoriasOrdenadas.map(([cat, info]) => {
-      const pct = custoRealMes > 0 ? Math.max(0, Math.round((info.total / custoRealMes) * 100)) : 0;
+      const pctGasto = custoRealMes > 0 ? Math.max(0, Math.round((info.total / custoRealMes) * 100)) : 0;
+      const pctPiso = pisoGarantido > 0 ? Math.max(0, Math.round((info.total / pisoGarantido) * 100)) : 0;
       const isSelected = AppState.filtroCategoriaAtiva === cat;
       const borderClass = isSelected
         ? 'border-indigo-600 ring-2 ring-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-900/20'
@@ -94,13 +151,13 @@ const RenderUI = {
         <button type="button" data-action="filtrar-categoria" data-categoria="${Utils.escapeHTML(cat)}" class="text-left p-3.5 rounded-xl border ${borderClass} transition">
           <div class="flex justify-between items-start gap-2">
             <span class="text-xs font-bold text-slate-700 dark:text-slate-200 line-clamp-1">${Utils.escapeHTML(cat)}</span>
-            <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">${pct}%</span>
+            <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 shrink-0" title="Peso sobre o piso garantido">${pctPiso}% piso</span>
           </div>
           <p class="text-base font-bold mt-1 text-slate-900 dark:text-white">${Utils.formatarMoeda(info.total)}</p>
           <div class="w-full bg-slate-200 dark:bg-slate-600 h-1.5 rounded-full overflow-hidden mt-2">
-            <div class="bg-indigo-600 h-1.5 rounded-full" style="width: ${pct}%"></div>
+            <div class="bg-indigo-600 h-1.5 rounded-full" style="width: ${Math.min(100, pctPiso)}%"></div>
           </div>
-          <p class="text-[11px] text-slate-400 mt-1.5">${info.qtd} lançamento(s) • clique para filtrar</p>
+          <p class="text-[11px] text-slate-400 mt-1.5">${info.qtd} item(ns) • ${pctGasto}% dos gastos</p>
         </button>
       `;
     }).join('');

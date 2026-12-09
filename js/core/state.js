@@ -4,7 +4,10 @@
 const AppState = {
   lancamentos: StorageService.obterLancamentos(),
   regrasCSV: StorageService.obterRegrasCSV(),
-  mesSelecionado: StorageService.obterUltimoMes(),
+  mesSelecionado: StorageService.obterMesInicial(),
+  pisoConservador: StorageService.obterPisoConservador(),
+  holeritesMensais: StorageService.obterHoleritesMensais(),
+  ganhosSazonais: StorageService.obterGanhosSazonais(),
   filtroRapidoAtivo: 'todos', // 'todos' | 'pendentes' | 'fixas_parcelas' | 'csv' | 'terceiros'
   filtroBlocoAtivo: 'Todos',
   filtroCategoriaAtiva: null,
@@ -18,6 +21,18 @@ const AppState = {
 
   persistirRegrasCSV() {
     StorageService.salvarRegrasCSV(this.regrasCSV);
+  },
+
+  persistirPisoConservador() {
+    StorageService.salvarPisoConservador(this.pisoConservador);
+  },
+
+  persistirHoleritesMensais() {
+    StorageService.salvarHoleritesMensais(this.holeritesMensais);
+  },
+
+  persistirGanhosSazonais() {
+    StorageService.salvarGanhosSazonais(this.ganhosSazonais);
   },
 
   definirMes(mes) {

@@ -1,7 +1,7 @@
 /**
- * Orquestrador Principal do FinançasPro (v0.3.2)
+ * Orquestrador Principal do FinançasPro (v0.3.3)
  * - Conecta eventos da DOM aos serviços de domínio e camada de renderização
- * - Zero acoplamento com servidor HTTP/Python
+ * - Piso Conservador Automático, Abertura Inteligente Pós-Dia 26, Holerite & Sazonais e Blindagem Raio-X
  */
 (function initFinancasPro() {
   const inputFiltroMes = document.getElementById('filtroMes');
@@ -12,6 +12,103 @@
     document.documentElement.classList.add('dark');
     document.getElementById('btnTema').textContent = '☀️';
   }
+
+  // --- Modal + Holerite & Entradas (Fechamento Dia 26) ---
+  document.querySelectorAll('[data-open-holerite]').forEach(btn => {
+    btn.addEventListener('click', () => ModalsUI.abrirModalHolerite());
+  });
+  document.getElementById('btnFecharModalHolerite').addEventListener('click', () => ModalsUI.fecharModalHolerite());
+  document.getElementById('btnCancelarModalHolerite').addEventListener('click', () => ModalsUI.fecharModalHolerite());
+
+  ['inputHoleriteBase', 'inputHoleriteExtras', 'inputHoleriteDescontos'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => ModalsUI.atualizarPreviewHolerite());
+  });
+
+  // Botão "Usar último holerite como base" (clona o mês anterior em 1 clique)
+  document.getElementById('btnClonarUltimoHolerite').addEventListener('click', () => {
+    const anterior = FinanceEngine.obterUltimoHoleriteAnterior(AppState.mesSelecionado);
+    if (!anterior) {
+      alert('Nenhum holerite fechado encontrado em meses anteriores para clonar.');
+      return;
+    }
+    const { mesOrigem, dados } = anterior;
+    document.getElementById('inputHoleriteBase').value = Number(dados.salarioBase || AppState.pisoConservador).toFixed(2);
+    document.getElementById('inputHoleriteExtras').value = Number(dados.extrasSobreaviso || 0).toFixed(2);
+    document.getElementById('inputHoleriteDescontos').value = Number(dados.descontosPontuais || 0).toFixed(2);
+    document.getElementById('inputHoleriteObs').value = dados.observacao || `Clonado de ${mesOrigem}`;
+    ModalsUI.atualizarPreviewHolerite();
+  });
+
+  // Salvar fechamento do holerite mensal
+  document.getElementById('btnSalvarHoleriteMensal').addEventListener('click', () => {
+    const mes = AppState.mesSelecionado;
+    const base = parseFloat(document.getElementById('inputHoleriteBase').value) || 0;
+    const extras = parseFloat(document.getElementById('inputHoleriteExtras').value) || 0;
+    const descontos = parseFloat(document.getElementById('inputHoleriteDescontos').value) || 0;
+    const observacao = document.getElementById('inputHoleriteObs').value.trim();
+
+    if (base <= 0) {
+      alert('Informe um valor válido para o Salário Líquido Base.');
+      return;
+    }
+
+    const liquidoTotal = Math.max(0, Utils.arredondarMoeda(base + extras - descontos));
+    AppState.holeritesMensais[mes] = {
+      salarioBase: Utils.arredondarMoeda(base),
+      extrasSobreaviso: Utils.arredondarMoeda(extras),
+      descontosPontuais: Utils.arredondarMoeda(descontos),
+      liquidoTotal,
+      observacao,
+      atualizadoEm: new Date().toISOString()
+    };
+
+    AppState.persistirHoleritesMensais();
+    ModalsUI.fecharModalHolerite();
+    RenderUI.atualizarTudo();
+  });
+
+  // Voltar mês para o Piso Conservador automático (desfazer fechamento pontual)
+  document.getElementById('btnRemoverHoleriteMes').addEventListener('click', () => {
+    const mes = AppState.mesSelecionado;
+    if (!confirm(`Remover o fechamento manual de ${mes} e voltar a usar o Piso Conservador Automático?`)) return;
+    delete AppState.holeritesMensais[mes];
+    AppState.persistirHoleritesMensais();
+    ModalsUI.fecharModalHolerite();
+    RenderUI.atualizarTudo();
+  });
+
+  // Salvar Ganhos Adicionais / Sazonais Separados (13º, PLR, Férias)
+  document.getElementById('btnSalvarSazonais').addEventListener('click', () => {
+    const ano = AppState.mesSelecionado.slice(0, 4);
+    const decimoTerceiro = Math.max(0, Utils.arredondarMoeda(parseFloat(document.getElementById('inputSazonal13').value) || 0));
+    const plrBonus = Math.max(0, Utils.arredondarMoeda(parseFloat(document.getElementById('inputSazonalPLR').value) || 0));
+    const feriasOutros = Math.max(0, Utils.arredondarMoeda(parseFloat(document.getElementById('inputSazonalFerias').value) || 0));
+
+    AppState.ganhosSazonais[ano] = {
+      decimoTerceiro,
+      plrBonus,
+      feriasOutros
+    };
+    AppState.persistirGanhosSazonais();
+    ModalsUI.fecharModalHolerite();
+    RenderUI.atualizarTudo();
+  });
+
+  // Atualizar Piso Conservador Global (reajuste salarial)
+  document.getElementById('btnSalvarPisoGlobal').addEventListener('click', () => {
+    const novoPiso = parseFloat(document.getElementById('inputPisoGlobal').value);
+    if (isNaN(novoPiso) || novoPiso <= 0) {
+      alert('Informe um valor válido maior que zero para o Piso Conservador.');
+      return;
+    }
+    AppState.pisoConservador = Utils.arredondarMoeda(novoPiso);
+    AppState.persistirPisoConservador();
+    document.getElementById('inputHoleriteBase').value = AppState.pisoConservador.toFixed(2);
+    ModalsUI.atualizarPreviewHolerite();
+    RenderUI.atualizarTudo();
+    alert(`Piso Conservador global atualizado para ${Utils.formatarMoeda(AppState.pisoConservador)}!`);
+  });
 
   // --- Handlers de Formulário ---
   function sincronizarCamposFormulario() {
@@ -118,8 +215,11 @@
 
   document.getElementById('btnExportarBackup').addEventListener('click', () => {
     const payload = {
-      versao: window.APP_VERSION_INFO?.version || '0.3.2',
+      versao: window.APP_VERSION_INFO?.version || '0.3.3',
       exportadoEm: new Date().toISOString(),
+      pisoConservador: AppState.pisoConservador,
+      holeritesMensais: AppState.holeritesMensais,
+      ganhosSazonais: AppState.ganhosSazonais,
       lancamentos: AppState.lancamentos,
       regrasCSV: AppState.regrasCSV
     };
@@ -146,6 +246,18 @@
             AppState.regrasCSV = dados.regrasCSV;
             AppState.persistirRegrasCSV();
           }
+          if (typeof dados.pisoConservador === 'number' && dados.pisoConservador > 0) {
+            AppState.pisoConservador = Utils.arredondarMoeda(dados.pisoConservador);
+            AppState.persistirPisoConservador();
+          }
+          if (dados.holeritesMensais && typeof dados.holeritesMensais === 'object') {
+            AppState.holeritesMensais = dados.holeritesMensais;
+            AppState.persistirHoleritesMensais();
+          }
+          if (dados.ganhosSazonais && typeof dados.ganhosSazonais === 'object') {
+            AppState.ganhosSazonais = dados.ganhosSazonais;
+            AppState.persistirGanhosSazonais();
+          }
           RenderUI.atualizarTudo();
           alert('Backup restaurado com sucesso!');
         } else {
@@ -160,11 +272,12 @@
   });
 
   document.getElementById('btnCarregarExemplo').addEventListener('click', () => {
-    if (!confirm('Carregar os dados iniciais de exemplo para Janeiro/2027?')) return;
+    const mesExemplo = StorageService.obterMesInicial();
+    if (!confirm(`Carregar os dados iniciais de exemplo para ${mesExemplo}?`)) return;
     AppState.lancamentos = StorageService.obterDadosExemplo();
     AppState.persistirLancamentos();
-    AppState.definirMes('2027-01');
-    inputFiltroMes.value = '2027-01';
+    AppState.definirMes(mesExemplo);
+    inputFiltroMes.value = mesExemplo;
     RenderUI.atualizarTudo();
   });
 
@@ -268,6 +381,7 @@
     if (!btn) return;
     CsvService.removerRegra(parseInt(btn.dataset.index, 10));
     ModalsUI.renderizarListaRegras();
+    RenderUI.atualizarTudo();
   });
 
   document.getElementById('btnAceitarSugestaoRegra').addEventListener('click', () => {

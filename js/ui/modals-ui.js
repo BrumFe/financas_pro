@@ -1,7 +1,62 @@
 /**
- * Gerenciamento dos Modais (Importação CSV, Baixa de Pagamento e Regras Automáticas)
+ * Gerenciamento dos Modais (Holerite & Entradas, Importação CSV, Baixa de Pagamento e Regras Automáticas)
  */
 const ModalsUI = {
+  abrirModalHolerite() {
+    const mes = AppState.mesSelecionado;
+    const ano = mes.slice(0, 4);
+    const holeriteAtual = AppState.holeritesMensais[mes];
+    const sazonalAno = AppState.ganhosSazonais[ano] || {};
+
+    document.getElementById('tituloModalHolerite').textContent = `Holerite & Entradas (${mes})`;
+    document.getElementById('anoSazonalLabel').textContent = ano;
+
+    // Preenche Holerite Mensal (se já existir fechado, usa valores salvos; senão inicia com Piso Conservador)
+    document.getElementById('inputHoleriteBase').value = holeriteAtual
+      ? Number(holeriteAtual.salarioBase).toFixed(2)
+      : Number(AppState.pisoConservador).toFixed(2);
+    document.getElementById('inputHoleriteExtras').value = holeriteAtual
+      ? Number(holeriteAtual.extrasSobreaviso || 0).toFixed(2)
+      : '0.00';
+    document.getElementById('inputHoleriteDescontos').value = holeriteAtual
+      ? Number(holeriteAtual.descontosPontuais || 0).toFixed(2)
+      : '0.00';
+    document.getElementById('inputHoleriteObs').value = holeriteAtual?.observacao || '';
+
+    // Exibe botão de remover fechamento caso o mês já tenha holerite fechado
+    const btnRemoverFechamento = document.getElementById('btnRemoverHoleriteMes');
+    if (btnRemoverFechamento) {
+      btnRemoverFechamento.classList.toggle('hidden', !holeriteAtual);
+    }
+
+    // Preenche Ganhos Sazonais do Ano
+    document.getElementById('inputSazonal13').value = Number(sazonalAno.decimoTerceiro || 0).toFixed(2);
+    document.getElementById('inputSazonalPLR').value = Number(sazonalAno.plrBonus || 0).toFixed(2);
+    document.getElementById('inputSazonalFerias').value = Number(sazonalAno.feriasOutros || 0).toFixed(2);
+
+    // Preenche Piso Conservador Global
+    document.getElementById('inputPisoGlobal').value = Number(AppState.pisoConservador).toFixed(2);
+
+    this.atualizarPreviewHolerite();
+    document.getElementById('modalHolerite').classList.remove('hidden');
+  },
+
+  fecharModalHolerite() {
+    document.getElementById('modalHolerite').classList.add('hidden');
+  },
+
+  atualizarPreviewHolerite() {
+    const base = parseFloat(document.getElementById('inputHoleriteBase').value) || 0;
+    const extras = parseFloat(document.getElementById('inputHoleriteExtras').value) || 0;
+    const descontos = parseFloat(document.getElementById('inputHoleriteDescontos').value) || 0;
+    const liquido = Math.max(0, Utils.arredondarMoeda(base + extras - descontos));
+
+    const elPreview = document.getElementById('previewLiquidoHolerite');
+    if (elPreview) {
+      elPreview.textContent = Utils.formatarMoeda(liquido);
+    }
+  },
+
   abrirModalCSV() {
     document.getElementById('modalImportarCSV').classList.remove('hidden');
     document.getElementById('origemFaturaCSV').value = 'Nubank';

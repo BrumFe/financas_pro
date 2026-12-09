@@ -1,5 +1,5 @@
 /**
- * Motor Financeiro: Recorrências, Status Mensal, Abatimentos e Consolidação
+ * Motor Financeiro: Recorrências, Holerite & Piso Conservador, Blindagem Raio-X e Consolidação
  */
 const FinanceEngine = {
   obterStatusNoMes(item, mesAlvo) {
@@ -9,6 +9,53 @@ const FinanceEngine = {
       ? reg.valorPago
       : item.valor;
     return { pago, valorEfetivo };
+  },
+
+  obterReceitaHoleriteDoMes(mesAlvo) {
+    const holerite = AppState.holeritesMensais[mesAlvo];
+    if (holerite && typeof holerite.liquidoTotal === 'number') {
+      return {
+        possuiHoleriteFechado: true,
+        valorHolerite: Utils.arredondarMoeda(holerite.liquidoTotal),
+        detalhes: holerite
+      };
+    }
+    return {
+      possuiHoleriteFechado: false,
+      valorHolerite: Utils.arredondarMoeda(AppState.pisoConservador),
+      detalhes: null
+    };
+  },
+
+  obterUltimoHoleriteAnterior(mesAlvo) {
+    const idxAlvo = Utils.mesParaIndice(mesAlvo);
+    const mesesOrdenados = Object.keys(AppState.holeritesMensais)
+      .filter(m => Utils.mesParaIndice(m) < idxAlvo)
+      .sort((a, b) => Utils.mesParaIndice(b) - Utils.mesParaIndice(a));
+
+    if (mesesOrdenados.length > 0) {
+      return {
+        mesOrigem: mesesOrdenados[0],
+        dados: AppState.holeritesMensais[mesesOrdenados[0]]
+      };
+    }
+    return null;
+  },
+
+  obterResumoSazonalAnual(anoAlvo) {
+    const reg = AppState.ganhosSazonais[anoAlvo] || {};
+    const decimoTerceiro = Utils.arredondarMoeda(reg.decimoTerceiro || 0);
+    const plrBonus = Utils.arredondarMoeda(reg.plrBonus || 0);
+    const feriasOutros = Utils.arredondarMoeda(reg.feriasOutros || 0);
+    const totalAnual = Utils.arredondarMoeda(decimoTerceiro + plrBonus + feriasOutros);
+
+    return {
+      ano: anoAlvo,
+      decimoTerceiro,
+      plrBonus,
+      feriasOutros,
+      totalAnual
+    };
   },
 
   obterItensDoMes(lancamentos, mesAlvo) {
@@ -31,7 +78,6 @@ const FinanceEngine = {
         };
       })
       .sort((a, b) => {
-        // Ordena por dia de vencimento/compra, mantendo sem data ao final
         const diaA = a.diaVencimento || (a.dataCompra ? parseInt(a.dataCompra.slice(-2), 10) : 99);
         const diaB = b.diaVencimento || (b.dataCompra ? parseInt(b.dataCompra.slice(-2), 10) : 99);
         if (diaA !== diaB) return diaA - diaB;
@@ -39,8 +85,11 @@ const FinanceEngine = {
       });
   },
 
-  calcularResumoMensal(ativos) {
-    let totalReceitas = 0;
+  calcularResumoMensal(ativos, mesAlvo = AppState.mesSelecionado) {
+    const infoHolerite = this.obterReceitaHoleriteDoMes(mesAlvo);
+    const pisoGarantido = Utils.arredondarMoeda(AppState.pisoConservador);
+
+    let receitasAvulsas = 0;
     let totalCartoesBruto = 0;
     let abatimentoTerceirosCartao = 0;
     let totalEmprestimos = 0;
@@ -62,7 +111,7 @@ const FinanceEngine = {
       const val = item.valorNoMes;
 
       if (item.natureza === 'receita') {
-        totalReceitas += val;
+        receitasAvulsas += val;
         return;
       }
 
@@ -104,16 +153,27 @@ const FinanceEngine = {
       mapaCategorias[cat].qtd += 1;
     });
 
+    const totalReceitas = Utils.arredondarMoeda(infoHolerite.valorHolerite + receitasAvulsas);
     const totalCartoesLiquido = Math.max(0, Utils.arredondarMoeda(totalCartoesBruto - abatimentoTerceirosCartao));
     const custoRealMes = Utils.arredondarMoeda(totalCartoesLiquido + totalEmprestimos + totalCasa + terceirosAPagar);
     const sobraReal = Utils.arredondarMoeda(totalReceitas - custoRealMes);
+    const sobraSobrePiso = Utils.arredondarMoeda(pisoGarantido - custoRealMes);
     const saldoTerceirosLiquido = Utils.arredondarMoeda(terceirosAPagar - abatimentoTerceirosCartao);
-    const percentualComprometido = totalReceitas > 0
-      ? Math.min(100, Math.round((custoRealMes / totalReceitas) * 100))
+
+    // Blindagem no Raio-X: comprometimento calculado diretamente sobre o Piso Conservador garantido
+    const percentualComprometidoPiso = pisoGarantido > 0
+      ? Math.round((custoRealMes / pisoGarantido) * 100)
+      : (custoRealMes > 0 ? 100 : 0);
+
+    const percentualComprometidoTotal = totalReceitas > 0
+      ? Math.round((custoRealMes / totalReceitas) * 100)
       : (custoRealMes > 0 ? 100 : 0);
 
     return {
-      totalReceitas: Utils.arredondarMoeda(totalReceitas),
+      totalReceitas,
+      receitasAvulsas: Utils.arredondarMoeda(receitasAvulsas),
+      infoHolerite,
+      pisoGarantido,
       totalCartoesBruto: Utils.arredondarMoeda(totalCartoesBruto),
       abatimentoTerceirosCartao: Utils.arredondarMoeda(abatimentoTerceirosCartao),
       totalCartoesLiquido,
@@ -123,6 +183,7 @@ const FinanceEngine = {
       saldoTerceirosLiquido,
       custoRealMes,
       sobraReal,
+      sobraSobrePiso,
       totalFaltaPagar: Utils.arredondarMoeda(totalFaltaPagar),
       totalJaPago: Utils.arredondarMoeda(totalJaPago),
       qtdPendentes,
@@ -130,7 +191,8 @@ const FinanceEngine = {
       qtdEmprestimos,
       qtdCasa,
       qtdTerceiros,
-      percentualComprometido,
+      percentualComprometidoPiso,
+      percentualComprometidoTotal,
       mapaCategorias
     };
   },

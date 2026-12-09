@@ -28,19 +28,22 @@
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="text-xl font-bold tracking-tight">FinançasPro</h1>
             <span id="appVersionBadge" title="Versão e Build" class="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
-              v0.3.2 &bull; build #1
+              v0.3.3 &bull; build #1
             </span>
           </div>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Visão Consolidada &bull; Contas Fixas &bull; Raio-X CSV</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Visão Consolidada &bull; Piso Garantido &bull; Raio-X CSV</p>
         </div>
       </div>
 
       <!-- Controles Globais -->
       <div class="flex flex-wrap items-center gap-2">
+        <button type="button" data-open-holerite class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center gap-1.5">
+          <span>+ Holerite &amp; Entradas</span>
+        </button>
         <button type="button" data-open-csv class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition flex items-center gap-1.5">
           <span>+ Importar Fatura CSV</span>
         </button>
-        <input type="month" id="filtroMes" class="px-3 py-1.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <input type="month" id="filtroMes" title="Competência (a partir do dia 26 abre automaticamente no mês seguinte)" class="px-3 py-1.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         <button type="button" id="btnExportarBackup" class="px-3 py-1.5 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 transition">
           Backup JSON
         </button>
@@ -88,15 +91,23 @@
     <!-- CAMADA 1A: Resumo Executivo do Mês -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Salário / Entradas</span>
-        <p id="cardReceitas" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">R$ 0,00</p>
-        <p class="text-[11px] text-slate-400 mt-1">Receita total do mês</p>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Salário / Entradas</span>
+          <span id="badgeStatusHolerite" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">Piso Conservador</span>
+        </div>
+        <div class="flex items-baseline justify-between gap-2 mt-1">
+          <p id="cardReceitas" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">R$ 4.227,31</p>
+          <button type="button" data-open-holerite class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline shrink-0">Fechar mês</button>
+        </div>
+        <p id="subtextoReceitas" class="text-[11px] text-slate-400 mt-1">Base garantida sem extras/sobreaviso</p>
       </div>
+
       <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Custo Real do Mês</span>
         <p id="cardDespesas" class="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">R$ 0,00</p>
         <p id="subtextoAbatimento" class="text-[11px] text-slate-400 mt-1">Líquido após reembolsos</p>
       </div>
+
       <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sobra Real do Mês</span>
         <p id="cardSobra" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">R$ 0,00</p>
@@ -104,13 +115,34 @@
           <div class="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
             <div id="barraProgresso" class="bg-indigo-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
           </div>
-          <span id="percentualGasto" class="text-[11px] font-bold text-slate-500 dark:text-slate-300">0%</span>
+          <span id="percentualGasto" class="text-[11px] font-bold text-slate-500 dark:text-slate-300">0% do piso</span>
         </div>
       </div>
+
       <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-amber-300/70 dark:border-amber-700/60 shadow-sm">
         <span class="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Falta Pagar no Mês</span>
         <p id="cardFaltaPagar" class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">R$ 0,00</p>
         <p id="subtextoFaltaPagar" class="text-[11px] text-slate-400 mt-1">0 pendente(s) &bull; Pago: R$ 0,00</p>
+      </div>
+    </section>
+
+    <!-- Card Anual Próprio: Ganhos Sazonais Separados (13º, PLR, Férias) -->
+    <section class="bg-gradient-to-r from-emerald-50/80 via-white to-indigo-50/80 dark:from-emerald-950/30 dark:via-slate-800 dark:to-indigo-950/30 px-5 py-3.5 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-xs">Anual Sazonal</span>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="tituloCardSazonalAnual" class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Ganhos Sazonais (2026)</h2>
+            <span id="cardSazonalAnualTotal" class="text-base font-extrabold text-emerald-700 dark:text-emerald-400">R$ 0,00</span>
+          </div>
+          <p id="detalheSazonalAnual" class="text-xs text-slate-500 dark:text-slate-400">13º: R$ 0,00 &bull; PLR: R$ 0,00 &bull; Férias/Outros: R$ 0,00</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="hidden md:inline text-[11px] text-slate-400">Separado para não distorcer sua média mensal</span>
+        <button type="button" data-open-holerite class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 hover:border-emerald-500 transition">
+          Editar 13º / PLR / Férias
+        </button>
       </div>
     </section>
 
@@ -156,12 +188,12 @@
       </div>
     </section>
 
-    <!-- CAMADA 2: Raio-X por Categoria de Consumo -->
+    <!-- CAMADA 2: Raio-X por Categoria de Consumo (com Blindagem sobre Piso Garantido) -->
     <section class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-bold">Raio-X por Categoria de Consumo</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Soma todos os seus gastos reais do mês (fatura CSV + contas fixas/avulsas) subdivididos por categoria.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Peso das despesas calculado diretamente sobre o seu piso garantido (sem depender de plantões).</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span id="chipFiltroCategoriaAtiva" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300">
@@ -173,6 +205,9 @@
           </button>
         </div>
       </div>
+
+      <!-- Indicador de Blindagem sobre o Piso Conservador -->
+      <div id="bannerBlindagemPiso" class="px-3.5 py-2 rounded-xl border text-xs bg-emerald-50/70 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"></div>
 
       <div id="gridRaioXCategorias" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"></div>
     </section>
@@ -186,7 +221,7 @@
             <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Tipo de Movimentação</label>
             <select id="natureza" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
               <option value="despesa">Saída / Conta Fixa / Gasto Meu</option>
-              <option value="receita">Entrada / Salário</option>
+              <option value="receita">Entrada Avulsa / Reembolso</option>
               <option value="terceiro_no_meu_cartao">Terceiro usou meu cartão (Abate da fatura)</option>
             </select>
           </div>
@@ -194,7 +229,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div class="sm:col-span-7">
               <label class="block text-xs font-medium mb-1">Descrição</label>
-              <input type="text" id="descricao" required placeholder="Ex: Conta de Luz, Internet, Salário..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input type="text" id="descricao" required placeholder="Ex: Conta de Luz, Internet, Parcela..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
             <div class="sm:col-span-5">
               <label class="block text-xs font-medium mb-1">Valor Previsto (R$)</label>
@@ -308,7 +343,7 @@
               <option value="Casa & Apê">Casa &amp; Apartamento</option>
               <option value="Empréstimos">Empréstimos</option>
               <option value="Terceiros">Terceiros</option>
-              <option value="Receita">Entradas / Salário</option>
+              <option value="Receita">Entradas Avulsas</option>
             </select>
             <button type="button" id="btnCarregarExemplo" class="px-3 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
               Carregar exemplo inicial
@@ -354,6 +389,109 @@
       </div>
     </section>
   </main>
+
+  <!-- MODAL 0: + HOLERITE & ENTRADAS (FECHAMENTO DIA 26 + SAZONAIS + PISO GLOBAL) -->
+  <div id="modalHolerite" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-800 w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 space-y-5 my-8">
+      <div class="flex items-start justify-between border-b border-slate-200 dark:border-slate-700 pb-3">
+        <div>
+          <h3 id="tituloModalHolerite" class="text-lg font-bold">Holerite &amp; Entradas</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Fechamento mensal (dia 26), ganhos sazonais separados e configuração do Piso Conservador.</p>
+        </div>
+        <button type="button" id="btnFecharModalHolerite" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+      </div>
+
+      <!-- Seção 1: Holerite Mensal -->
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">1. Holerite Mensal (Fechamento Dia 26)</h4>
+          <button type="button" id="btnClonarUltimoHolerite" class="px-3 py-1 text-xs font-semibold rounded-lg bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-900/50 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 transition">
+            📋 Usar último holerite como base
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium mb-1">Salário Líquido Base (R$)</label>
+            <input type="number" id="inputHoleriteBase" step="0.01" min="0" class="w-full px-3 py-2 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Sobreaviso / Extras / Noturno (R$)</label>
+            <input type="number" id="inputHoleriteExtras" step="0.01" min="0" placeholder="0,00" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Descontos Pontuais (R$)</label>
+            <input type="number" id="inputHoleriteDescontos" step="0.01" min="0" placeholder="0,00" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+          <div class="sm:col-span-7">
+            <input type="text" id="inputHoleriteObs" placeholder="Obs. opcional (ex: Contribuição assistencial, plantão Natal...)" class="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+          </div>
+          <div class="sm:col-span-5 text-right">
+            <span class="text-xs text-slate-500 dark:text-slate-400">Líquido do Mês: </span>
+            <strong id="previewLiquidoHolerite" class="text-base font-extrabold text-emerald-600 dark:text-emerald-400">R$ 4.227,31</strong>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button type="button" id="btnRemoverHoleriteMes" class="hidden px-3 py-1.5 text-xs font-semibold rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+            Voltar ao Piso Automático
+          </button>
+          <button type="button" id="btnSalvarHoleriteMensal" class="ml-auto px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs">
+            Salvar Fechamento do Mês
+          </button>
+        </div>
+      </div>
+
+      <!-- Seção 2: Ganhos Adicionais / Sazonais Separados -->
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600 space-y-3">
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">2. Ganhos Adicionais / Sazonais (<span id="anoSazonalLabel">2026</span>)</h4>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Somados no card anual próprio sem distorcer sua média mensal ou o Raio-X.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium mb-1">13º Salário (R$)</label>
+            <input type="number" id="inputSazonal13" step="0.01" min="0" placeholder="0,00" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">PLR / Bônus (R$)</label>
+            <input type="number" id="inputSazonalPLR" step="0.01" min="0" placeholder="0,00" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Férias / Outros (R$)</label>
+            <input type="number" id="inputSazonalFerias" step="0.01" min="0" placeholder="0,00" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="button" id="btnSalvarSazonais" class="px-4 py-2 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs">
+            Salvar Sazonais do Ano
+          </button>
+        </div>
+      </div>
+
+      <!-- Seção 3: Piso Conservador Global -->
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600 flex flex-wrap items-end justify-between gap-3">
+        <div class="flex-1 min-w-[220px]">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300 mb-1">3. Piso Conservador Global (Reajuste Salarial)</label>
+          <p class="text-[11px] text-slate-400 mb-2">Aplicado automaticamente a todos os meses futuros sem holerite fechado e usado como base da Blindagem no Raio-X.</p>
+          <input type="number" id="inputPisoGlobal" step="0.01" min="1" class="w-full sm:w-48 px-3 py-1.5 text-sm font-bold rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+        </div>
+        <div class="flex gap-2">
+          <button type="button" id="btnSalvarPisoGlobal" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-900 dark:bg-slate-600 dark:hover:bg-slate-500 text-white">
+            Atualizar Piso Global
+          </button>
+          <button type="button" id="btnCancelarModalHolerite" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-200 dark:bg-slate-700">
+            Fechar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL 1: IMPORTAR FATURA CSV -->
   <div id="modalImportarCSV" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">

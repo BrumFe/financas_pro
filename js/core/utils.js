@@ -23,6 +23,15 @@ const Utils = {
     return this.indiceParaMes(this.mesParaIndice(ym) + qtd);
   },
 
+  obterCompetenciaInicialInteligente(dataRef = new Date()) {
+    const ano = dataRef.getFullYear();
+    const mes = dataRef.getMonth() + 1; // 1-12
+    const dia = dataRef.getDate();
+    const ymAtual = `${ano}-${String(mes).padStart(2, '0')}`;
+    // A partir do dia 26 de cada mês, posiciona automaticamente no mês seguinte para fechamento do holerite
+    return dia >= 26 ? this.somarMeses(ymAtual, 1) : ymAtual;
+  },
+
   escapeHTML(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
